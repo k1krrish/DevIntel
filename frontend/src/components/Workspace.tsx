@@ -30,6 +30,8 @@ import {
   Zap
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import ArchitectureGraphView from './ArchitectureGraphView';
+import FileTreeView from './FileTreeView';
 
 interface Source {
   file: string;
@@ -127,6 +129,7 @@ export default function Workspace() {
   // Files state
   const [files, setFiles] = useState<string[]>([]);
   const [fileFilter, setFileFilter] = useState('');
+  const [fileViewMode, setFileViewMode] = useState<'tree' | 'list'>('tree');
 
   // Overview & Git state
   const [overview, setOverview] = useState<RepoOverview | null>(null);
@@ -213,6 +216,19 @@ export default function Workspace() {
     }, 3000);
     return () => clearInterval(interval);
   }, [id]);
+
+  // Refresh overview, files, and git insights whenever indexing status advances or completes
+  useEffect(() => {
+    if (!repo?.status) return;
+    if (['PARSING', 'EMBEDDING', 'INDEXING', 'COMPLETED'].includes(repo.status)) {
+      fetchOverview();
+      fetchFiles();
+      fetchGitInsights();
+    }
+    if (repo.status === 'COMPLETED' && activeTab === 'graph' && !graphData) {
+      fetchGraph();
+    }
+  }, [repo?.status]);
 
   useEffect(() => {
     if (activeTab === 'graph' && !graphData) {
@@ -435,7 +451,7 @@ export default function Workspace() {
                   <ExternalLink size={15} />
                 </a>
                 <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">
-                  {repo.branch || 'main'}
+                  {gitInsights?.branch || repo.branch || 'main'}
                 </span>
               </div>
               <div className="text-xs text-slate-400 mt-1 flex items-center gap-3">
@@ -887,77 +903,87 @@ export default function Workspace() {
               <p className="text-xs text-slate-400">Click Refresh Graph above to build dependency tree.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {/* Central Hub Files */}
-              <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col">
-                <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                  <Zap size={14} className="text-amber-400" />
-                  Top Hub Files (Most Referenced)
-                </h4>
-                <div className="space-y-2 flex-1">
-                  {graphData.summary.hub_files.length === 0 ? (
-                    <p className="text-xs text-slate-500 italic">No cross-file imports detected.</p>
-                  ) : (
-                    graphData.summary.hub_files.map((hub, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => openCodeViewer(hub.file)}
-                        className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80 hover:border-purple-500/50 cursor-pointer flex items-center justify-between transition group"
-                      >
-                        <div className="min-w-0 pr-2">
-                          <div className="text-xs font-mono text-white group-hover:text-purple-400 truncate">
-                            {hub.file}
-                          </div>
-                          <div className="text-[10px] text-slate-500">Target of internal imports</div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 whitespace-nowrap">
-                          {hub.dependents} links
-                        </span>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+            <div className="space-y-4">
+              <ArchitectureGraphView
+                nodes={graphData.nodes}
+                edges={graphData.edges}
+                hubFiles={graphData.summary.hub_files}
+                selectedFolder={selectedGraphFolder}
+                onSelectFile={openCodeViewer}
+              />
 
-              {/* Module Clusters & Files List */}
-              <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                    Indexed Nodes ({graphData.nodes.length} files)
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* Central Hub Files */}
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col">
+                  <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                    <Zap size={14} className="text-amber-400" />
+                    Top Hub Files (Most Referenced)
                   </h4>
-                  {/* Folder filter */}
-                  <select
-                    value={selectedGraphFolder}
-                    onChange={e => setSelectedGraphFolder(e.target.value)}
-                    className="bg-slate-800 border border-slate-700 text-xs text-slate-300 rounded px-2 py-1 focus:outline-none"
-                  >
-                    <option value="all">All Modules</option>
-                    {Object.keys(graphData.summary.modules).map(mod => (
-                      <option key={mod} value={mod}>{mod} ({graphData.summary.modules[mod]})</option>
-                    ))}
-                  </select>
+                  <div className="space-y-2 flex-1">
+                    {graphData.summary.hub_files.length === 0 ? (
+                      <p className="text-xs text-slate-500 italic">No cross-file imports detected.</p>
+                    ) : (
+                      graphData.summary.hub_files.map((hub, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => openCodeViewer(hub.file)}
+                          className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80 hover:border-purple-500/50 cursor-pointer flex items-center justify-between transition group"
+                        >
+                          <div className="min-w-0 pr-2">
+                            <div className="text-xs font-mono text-white group-hover:text-purple-400 truncate">
+                              {hub.file}
+                            </div>
+                            <div className="text-[10px] text-slate-500">Target of internal imports</div>
+                          </div>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20 whitespace-nowrap">
+                            {hub.dependents} links
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[460px] overflow-y-auto pr-1">
-                  {graphData.nodes
-                    .filter(node => selectedGraphFolder === 'all' || node.folder === selectedGraphFolder)
-                    .map((node, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => openCodeViewer(node.id)}
-                        className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 hover:border-blue-500/50 cursor-pointer flex items-center justify-between transition group"
-                      >
-                        <div className="min-w-0 pr-2">
-                          <div className="text-xs font-mono text-slate-200 group-hover:text-blue-400 truncate">
-                            {node.label}
+                {/* Module Clusters & Files List */}
+                <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-col">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
+                      Indexed Nodes ({graphData.nodes.length} files)
+                    </h4>
+                    {/* Folder filter */}
+                    <select
+                      value={selectedGraphFolder}
+                      onChange={e => setSelectedGraphFolder(e.target.value)}
+                      className="bg-slate-800 border border-slate-700 text-xs text-slate-300 rounded px-2 py-1 focus:outline-none"
+                    >
+                      <option value="all">All Modules</option>
+                      {Object.keys(graphData.summary.modules).map(mod => (
+                        <option key={mod} value={mod}>{mod} ({graphData.summary.modules[mod]})</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[460px] overflow-y-auto pr-1">
+                    {graphData.nodes
+                      .filter(node => selectedGraphFolder === 'all' || node.folder === selectedGraphFolder)
+                      .map((node, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => openCodeViewer(node.id)}
+                          className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 hover:border-blue-500/50 cursor-pointer flex items-center justify-between transition group"
+                        >
+                          <div className="min-w-0 pr-2">
+                            <div className="text-xs font-mono text-slate-200 group-hover:text-blue-400 truncate">
+                              {node.label}
+                            </div>
+                            <div className="text-[10px] text-slate-500 truncate">{node.folder} • {node.lines} lines</div>
                           </div>
-                          <div className="text-[10px] text-slate-500 truncate">{node.folder} • {node.lines} lines</div>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 font-mono">
+                            {node.language}
+                          </span>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 font-mono">
-                          {node.language}
-                        </span>
-                      </div>
-                    ))}
+                      ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1095,8 +1121,8 @@ export default function Workspace() {
       {/* TAB 5: FILES EXPLORER */}
       {activeTab === 'files' && (
         <div className="flex-1 flex flex-col space-y-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex items-center justify-between gap-4">
-            <div className="relative flex-1">
+          <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div className="relative flex-1 min-w-[200px]">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
@@ -1106,46 +1132,80 @@ export default function Workspace() {
                 className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-800 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-400 focus:outline-none focus:border-blue-500"
               />
             </div>
-            <span className="text-xs text-slate-400 whitespace-nowrap">
-              Showing {files.filter(f => f.toLowerCase().includes(fileFilter.toLowerCase())).length} of {files.length}
-            </span>
+            <div className="flex items-center gap-3">
+              <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setFileViewMode('tree')}
+                  className={`px-2.5 py-1 text-[11px] rounded-md font-medium transition ${
+                    fileViewMode === 'tree'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Folder Tree
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFileViewMode('list')}
+                  className={`px-2.5 py-1 text-[11px] rounded-md font-medium transition ${
+                    fileViewMode === 'list'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Flat List
+                </button>
+              </div>
+              <span className="text-xs text-slate-400 whitespace-nowrap">
+                Showing {files.filter(f => f.toLowerCase().includes(fileFilter.toLowerCase())).length} of {files.length}
+              </span>
+            </div>
           </div>
 
           <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-            <div className="divide-y divide-slate-800 max-h-[550px] overflow-y-auto">
-              {files
-                .filter(f => f.toLowerCase().includes(fileFilter.toLowerCase()))
-                .map((file, idx) => {
-                  const ext = file.split('.').pop() || '';
-                  return (
-                    <div
-                      key={idx}
-                      className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-800/50 transition group"
-                    >
-                      <div 
-                        onClick={() => openCodeViewer(file)}
-                        className="flex items-center gap-2.5 font-mono text-xs text-slate-300 group-hover:text-blue-400 cursor-pointer truncate"
+            {fileViewMode === 'tree' ? (
+              <FileTreeView
+                files={files.filter(f => f.toLowerCase().includes(fileFilter.toLowerCase()))}
+                filterActive={fileFilter.trim().length > 0}
+                onInspect={openCodeViewer}
+              />
+            ) : (
+              <div className="divide-y divide-slate-800 max-h-[550px] overflow-y-auto">
+                {files
+                  .filter(f => f.toLowerCase().includes(fileFilter.toLowerCase()))
+                  .map((file, idx) => {
+                    const ext = file.split('.').pop() || '';
+                    return (
+                      <div
+                        key={idx}
+                        className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-800/50 transition group"
                       >
-                        <FileText size={14} className="text-slate-500 group-hover:text-blue-400 shrink-0" />
-                        <span className="truncate">{file}</span>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="px-1.5 py-0.5 text-[10px] bg-slate-800 text-slate-400 rounded uppercase font-mono">
-                          {ext}
-                        </span>
-                        <button
+                        <div 
                           onClick={() => openCodeViewer(file)}
-                          className="px-2 py-1 text-xs text-slate-400 hover:text-white hover:bg-slate-800 rounded flex items-center gap-1 transition"
+                          className="flex items-center gap-2.5 font-mono text-xs text-slate-300 group-hover:text-blue-400 cursor-pointer truncate"
                         >
-                          <Eye size={12} />
-                          <span>Inspect</span>
-                        </button>
+                          <FileText size={14} className="text-slate-500 group-hover:text-blue-400 shrink-0" />
+                          <span className="truncate">{file}</span>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="px-1.5 py-0.5 text-[10px] bg-slate-800 text-slate-400 rounded uppercase font-mono">
+                            {ext}
+                          </span>
+                          <button
+                            onClick={() => openCodeViewer(file)}
+                            className="px-2 py-1 text-xs text-slate-400 hover:text-white hover:bg-slate-800 rounded flex items-center gap-1 transition"
+                          >
+                            <Eye size={12} />
+                            <span>Inspect</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-            </div>
+                    );
+                  })}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1235,14 +1295,18 @@ export default function Workspace() {
                   <h3 className="text-sm font-bold text-white">Top Contributors</h3>
                 </div>
                 <div className="space-y-2 max-h-80 overflow-y-auto">
-                  {gitInsights.contributors.map((contrib, i) => (
-                    <div key={i} className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-300">{contrib.name}</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 font-mono">
-                        {contrib.commits} commits
-                      </span>
-                    </div>
-                  ))}
+                  {gitInsights.contributors.length === 0 ? (
+                    <p className="text-xs text-slate-500 italic">No contributor history available yet.</p>
+                  ) : (
+                    gitInsights.contributors.map((contrib, i) => (
+                      <div key={i} className="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-300">{contrib.name}</span>
+                        <span className="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-400 font-mono">
+                          {contrib.commits} commits
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             </div>

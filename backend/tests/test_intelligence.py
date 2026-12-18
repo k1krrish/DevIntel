@@ -51,3 +51,41 @@ def test_architecture_graph():
         assert len(graph["edges"]) == 1
         assert graph["edges"][0]["source"] == "app.js"
         assert graph["edges"][0]["target"] == "service.js"
+
+def test_architecture_graph_python_relative_and_ts_esm():
+    with tempfile.TemporaryDirectory() as tmpdir:
+        pkg_dir = os.path.join(tmpdir, "src", "pkg")
+        os.makedirs(pkg_dir, exist_ok=True)
+        with open(os.path.join(pkg_dir, "timed.py"), "w") as f:
+            f.write("def sign():\n    return 'ok'\n")
+        with open(os.path.join(pkg_dir, "url_safe.py"), "w") as f:
+            f.write("from .timed import sign\n")
+
+        ts_dir = os.path.join(tmpdir, "ts")
+        os.makedirs(ts_dir, exist_ok=True)
+        with open(os.path.join(ts_dir, "core.ts"), "w") as f:
+            f.write("export const core = 1;\n")
+        with open(os.path.join(ts_dir, "index.ts"), "w") as f:
+            f.write("import { core } from './core.js';\n")
+
+        graph = build_architecture_graph(1, tmpdir)
+        edges = {(e["source"], e["target"]) for e in graph["edges"]}
+        assert ("src/pkg/url_safe.py", "src/pkg/timed.py") in edges
+        assert ("ts/index.ts", "ts/core.ts") in edges
+
+def test_git_insights_contributors():
+    import subprocess
+    with tempfile.TemporaryDirectory() as tmpdir:
+        subprocess.run(["git", "init"], cwd=tmpdir, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.name", "Test Dev"], cwd=tmpdir, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmpdir, check=True, capture_output=True)
+        with open(os.path.join(tmpdir, "a.py"), "w") as f:
+            f.write("print('hi')\n")
+        subprocess.run(["git", "add", "."], cwd=tmpdir, check=True, capture_output=True)
+        subprocess.run(["git", "commit", "-m", "initial commit"], cwd=tmpdir, check=True, capture_output=True)
+
+        insights = get_git_insights(tmpdir)
+        assert len(insights["commits"]) == 1
+        assert len(insights["contributors"]) == 1
+        assert insights["contributors"][0]["name"] == "Test Dev"
+        assert insights["contributors"][0]["commits"] == 1

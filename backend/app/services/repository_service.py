@@ -57,6 +57,23 @@ async def update_repository_status(db: AsyncSession, repo_id: int, status: Repos
         repo.error_message = error_message
     await db.commit()
 
+async def update_repository_branch(db: AsyncSession, repo_id: int, branch: str):
+    if not branch:
+        return
+    repo = await get_repository_by_id(db, repo_id)
+    repo.branch = branch
+    await db.commit()
+
+def detect_cloned_branch(repo_path: str) -> str:
+    """Detect the active checked-out branch name from a cloned git directory."""
+    try:
+        git_repo = Repo(repo_path)
+        if not git_repo.head.is_detached:
+            return git_repo.active_branch.name
+    except Exception as e:
+        logger.warning(f"Could not detect active branch for {repo_path}: {e}")
+    return "main"
+
 def clone_repository(github_url: str, repo_id: int) -> str:
     """Clones the repository and returns the path to the cloned directory."""
     target_dir = os.path.join(settings.REPOS_DIR, str(repo_id))

@@ -242,7 +242,8 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
     if HAS_TREE_SITTER and ext in LANGUAGES:
         try:
             parser = Parser(LANGUAGES[ext])
-            tree = parser.parse(bytes(source_code, "utf8"))
+            source_bytes = source_code.encode("utf-8", errors="replace")
+            tree = parser.parse(source_bytes)
             
             TARGET_NODE_TYPES = {
                 # Functions, methods, lambdas
@@ -262,34 +263,44 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
                 # JSON / YAML / TOML
                 "pair", "block_mapping_pair", "table"
             }
+            # Filter out tiny 1-2 line anonymous/inline nodes that add vector noise
+            MIN_LINE_FILTER_TYPES = {"arrow_function", "pair", "block_mapping_pair", "statement", "command"}
+            MAX_CHUNKS_PER_FILE = 150
             
             def traverse(node):
+                if len(chunks) >= MAX_CHUNKS_PER_FILE:
+                    return
                 if node.type in TARGET_NODE_TYPES:
                     start_line = node.start_point[0] + 1
                     end_line = node.end_point[0] + 1
                     
-                    # Extract name if possible
-                    name = "anonymous"
-                    for child in node.children:
-                        if child.type in ["identifier", "name", "type_identifier", "field_identifier", "property_identifier", "table_name", "key"]:
-                            name = source_code[child.start_byte:child.end_byte]
-                            break
-                            
-                    chunks.append({
-                        "chunk_id": str(uuid.uuid4()),
-                        "repository_id": repo_id,
-                        "file_path": file_path,
-                        "language": lang_name,
-                        "symbol_name": name,
-                        "symbol_type": node.type,
-                        "start_line": start_line,
-                        "end_line": end_line,
-                        "source_code": source_code[node.start_byte:node.end_byte]
-                    })
+                    if node.type in MIN_LINE_FILTER_TYPES and (end_line - start_line) < 2:
+                        pass
+                    else:
+                        # Extract name if possible using UTF-8 byte offsets
+                        name = "anonymous"
+                        for child in node.children:
+                            if child.type in ["identifier", "name", "type_identifier", "field_identifier", "property_identifier", "table_name", "key"]:
+                                name = source_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="replace")
+                                break
+                                
+                        chunks.append({
+                            "chunk_id": str(uuid.uuid4()),
+                            "repository_id": repo_id,
+                            "file_path": file_path,
+                            "language": lang_name,
+                            "symbol_name": name,
+                            "symbol_type": node.type,
+                            "start_line": start_line,
+                            "end_line": end_line,
+                            "source_code": source_bytes[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
+                        })
                 
-                # Recurse into containers, but limit nesting inside small functions
-                if node.type not in ["function_definition", "function_item", "method", "singleton_method", "pair"]:
+                # Recurse into containers, but limit nesting inside small functions/pairs
+                if node.type not in ["function_definition", "function_item", "method", "singleton_method", "pair", "block_mapping_pair"]:
                     for child in node.children:
+                        if len(chunks) >= MAX_CHUNKS_PER_FILE:
+                            break
                         traverse(child)
             
             traverse(tree.root_node)

@@ -64,29 +64,60 @@ def build_architecture_graph(repo_id: int, repo_dir: str) -> Dict[str, Any]:
         # Parse imports
         imported_targets = set()
         
-        # JS/TS imports
+        # JS/TS imports (including TypeScript ESM .js -> .ts/.tsx resolution)
         if lang in ["javascript", "typescript", "html"]:
             for match in import_regex_js.finditer(content):
                 spec = match.group(1)
                 if spec.startswith("."): # Relative import
                     cur_dir = os.path.dirname(rel_path)
                     resolved_norm = os.path.normpath(os.path.join(cur_dir, spec)).replace("\\", "/")
+                    resolved_no_ext = os.path.splitext(resolved_norm)[0]
                     if resolved_norm in file_set:
                         imported_targets.add(resolved_norm)
                     elif resolved_norm in file_map_no_ext:
                         imported_targets.add(file_map_no_ext[resolved_norm])
+                    elif resolved_no_ext in file_map_no_ext:
+                        imported_targets.add(file_map_no_ext[resolved_no_ext])
 
-        # Python imports
+        # Python imports (supports relative `.mod`, `..mod`, package `__init__`, and `src/` layouts)
         elif lang == "python":
             cur_dir = os.path.dirname(rel_path)
             for match in import_regex_py_from.finditer(content):
                 mod = match.group(1)
-                as_path = mod.replace(".", "/")
-                norm_cand = os.path.normpath(os.path.join(cur_dir, as_path)).replace("\\", "/")
-                if norm_cand in file_map_no_ext:
-                    imported_targets.add(file_map_no_ext[norm_cand])
-                elif as_path in file_map_no_ext:
-                    imported_targets.add(file_map_no_ext[as_path])
+                leading_dots = len(mod) - len(mod.lstrip("."))
+                remainder = mod.lstrip(".").replace(".", "/")
+
+                candidates = []
+                if leading_dots > 0:
+                    base_dir = cur_dir
+                    for _ in range(leading_dots - 1):
+                        base_dir = os.path.dirname(base_dir)
+                    if remainder:
+                        rel_cand = os.path.normpath(os.path.join(base_dir, remainder)).replace("\\", "/")
+                        candidates.extend([rel_cand, f"{rel_cand}/__init__"])
+                    elif base_dir:
+                        candidates.append(f"{base_dir}/__init__")
+                else:
+                    candidates.extend([
+                        remainder,
+                        f"{remainder}/__init__",
+                        f"src/{remainder}",
+                        f"src/{remainder}/__init__",
+                    ])
+                    if cur_dir:
+                        candidates.append(os.path.normpath(os.path.join(cur_dir, remainder)).replace("\\", "/"))
+
+                for cand in candidates:
+                    if cand in file_map_no_ext:
+                        imported_targets.add(file_map_no_ext[cand])
+                        break
+
+            for match in import_regex_py_imp.finditer(content):
+                mod = match.group(1).replace(".", "/")
+                for cand in [mod, f"{mod}/__init__", f"src/{mod}", f"src/{mod}/__init__"]:
+                    if cand in file_map_no_ext:
+                        imported_targets.add(file_map_no_ext[cand])
+                        break
 
         # C / C++ includes
         elif lang in ["c", "cpp"]:
@@ -164,14 +195,14 @@ def get_git_insights(repo_dir: str) -> Dict[str, Any]:
 
         # Top contributors
         shortlog_res = subprocess.run(
-            ["git", "shortlog", "-sn", "--all", "-n", "8"],
+            ["git", "shortlog", "-sn", "--all"],
             cwd=repo_dir, capture_output=True, text=True, timeout=5
         )
         if shortlog_res.returncode == 0 and shortlog_res.stdout.strip():
-            for line in shortlog_res.stdout.strip().splitlines():
+            for line in shortlog_res.stdout.strip().splitlines()[:8]:
                 line = line.strip()
                 if line:
-                    parts = line.split("\t", 1)
+                    parts = line.split(None, 1)
                     if len(parts) == 2:
                         try:
                             count = int(parts[0].strip())
