@@ -17,7 +17,7 @@ def get_gemini_client():
     if settings.GEMINI_API_KEY:
         return genai.Client(
             api_key=settings.GEMINI_API_KEY,
-            http_options=types.HttpOptions(timeout=20000),
+            http_options=types.HttpOptions(timeout=20000, api_version='v1beta'),
         )
     return None
 

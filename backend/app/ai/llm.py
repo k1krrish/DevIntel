@@ -9,7 +9,7 @@ def get_gemini_client():
     if settings.GEMINI_API_KEY:
         return genai.Client(
             api_key=settings.GEMINI_API_KEY,
-            http_options=types.HttpOptions(timeout=20000),
+            http_options=types.HttpOptions(timeout=25000, api_version='v1beta'),
         )
     return None
 
@@ -27,9 +27,10 @@ CRITICAL RULES:
 """
 
 MODELS_TO_TRY = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
     'gemini-flash-lite-latest',
-    'gemini-2.5-flash-lite',
-    'gemini-flash-latest'
+    'gemini-3-flash-preview'
 ]
 
 def generate_chat_response(question: str, context: str) -> str:
