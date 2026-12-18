@@ -359,15 +359,16 @@ async def run_repository_audit(repo_id: int, db: AsyncSession = Depends(get_db))
         for chunk in unique_chunks[:12]:
             context_str += f"File: {chunk['file_path']} (Lines {chunk['start_line']}-{chunk['end_line']})\nSymbol: {chunk['symbol_name']}\nCode:\n{chunk['source_code']}\n\n"
             
-        return generate_chat_response(
+        answer_text = generate_chat_response(
             "Conduct a comprehensive, production-grade security, architecture, performance, and code quality audit of this repository. "
             "Highlight high-risk security flaws, architectural bottlenecks, error-handling gaps, and concrete recommendations.",
             context_str
         )
+        return answer_text, len(unique_chunks[:12])
 
-    answer = await asyncio.to_thread(_audit_sync)
+    answer, chunks_analyzed = await asyncio.to_thread(_audit_sync)
     return {
         "repository": f"{repo.owner}/{repo.name}",
         "report": answer,
-        "chunks_analyzed": len(unique_chunks[:12])
+        "chunks_analyzed": chunks_analyzed
     }
