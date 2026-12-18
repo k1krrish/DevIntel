@@ -4,6 +4,13 @@ import re
 from .embeddings import generate_embeddings
 from ..integrations.qdrant_client import get_qdrant_client, qdrant_lock, COLLECTION_NAME
 
+STOPWORDS = {
+    "how", "does", "what", "why", "when", "where", "which", "who", "the", "and",
+    "for", "with", "from", "that", "this", "are", "was", "were", "can", "will",
+    "work", "works", "handle", "handles", "trace", "explain", "show", "about",
+    "into", "using", "based", "code", "file", "files", "mode", "type", "types"
+}
+
 def _lexical_match_candidates(
     qdrant_client,
     search_filter: Filter,
@@ -11,8 +18,11 @@ def _lexical_match_candidates(
     limit: int = 20,
 ) -> List[Dict[str, Any]]:
     """Fast payload scan inside Qdrant to guarantee exact identifier/symbol hits even under fallback embeddings."""
+    raw_tokens = re.findall(r"[a-zA-Z0-9_]{3,}", query)
+    # Keep exact identifiers (e.g. ZodObject, URLSafeTimedSerializer) as high-priority terms
+    exact_identifiers = {t.lower() for t in raw_tokens if t.lower() not in STOPWORDS and (any(c.isupper() for c in t[1:]) or "_" in t or len(t) >= 8)}
     expanded = re.sub(r"([a-z])([A-Z])", r"\1 \2", query)
-    terms = {t.lower() for t in re.findall(r"[a-zA-Z0-9_]{3,}", query + " " + expanded)}
+    terms = {t.lower() for t in re.findall(r"[a-zA-Z0-9_]{3,}", query + " " + expanded) if t.lower() not in STOPWORDS}
     if not terms:
         return []
 
@@ -23,7 +33,7 @@ def _lexical_match_candidates(
         points, _ = qdrant_client.scroll(
             collection_name=COLLECTION_NAME,
             scroll_filter=search_filter,
-            limit=800,
+            limit=4000,
             with_payload=True,
             with_vectors=False,
         )
@@ -36,14 +46,15 @@ def _lexical_match_candidates(
 
         hits = 0.0
         for t in terms:
+            weight = 3.0 if t in exact_identifiers else 1.0
             if t == symbol or (symbol and symbol != "anonymous" and t in symbol):
-                hits += 0.35
+                hits += 0.45 * weight
             if t in file_path:
-                hits += 0.2
+                hits += 0.25 * weight
             if t in code:
-                hits += 0.15
+                hits += 0.15 * weight
         if hits > 0:
-            payload["score"] = min(0.5 + hits * 0.2, 0.95)
+            payload["score"] = min(0.5 + hits * 0.15, 0.99)
             scored.append((hits, payload))
 
     scored.sort(key=lambda x: x[0], reverse=True)
