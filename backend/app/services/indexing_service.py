@@ -120,7 +120,7 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
                 
                 if points:
                     await asyncio.to_thread(_upsert_points_sync, qdrant_client, points)
-                await asyncio.sleep(1.5)
+                await asyncio.sleep(0.35)
             
             # 8. Mark as COMPLETED
             await _set_status(repo_id, RepositoryStatus.COMPLETED)

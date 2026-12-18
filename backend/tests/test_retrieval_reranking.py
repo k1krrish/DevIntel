@@ -44,3 +44,14 @@ def test_reranking_prefers_implementation_code_over_docs():
     ]
     reranked = rerank_chunks("How does ZodObject handle schema parsing?", chunks, top_k=2)
     assert reranked[0]["chunk_id"] == "code"
+
+def test_fallback_token_embedding_discriminates_symbols():
+    from app.ai.embeddings import _fallback_token_embedding
+    q_vec = _fallback_token_embedding("ZodObject schema parsing")
+    match_vec = _fallback_token_embedding("export class ZodObject { parse() {} }")
+    other_vec = _fallback_token_embedding("database postgresql migration script")
+
+    assert len(q_vec) == 3072
+    sim_match = sum(a * b for a, b in zip(q_vec, match_vec))
+    sim_other = sum(a * b for a, b in zip(q_vec, other_vec))
+    assert sim_match > sim_other
