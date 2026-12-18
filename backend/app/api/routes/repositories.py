@@ -20,7 +20,7 @@ from app.schemas.repository import (
 from app.services.repository_service import create_repository_record, get_repository_by_id
 from app.services.indexing_service import run_indexing_pipeline
 from app.core.config import settings
-from app.integrations.qdrant_client import get_qdrant_client, COLLECTION_NAME
+from app.integrations.qdrant_client import get_qdrant_client, qdrant_lock, COLLECTION_NAME
 
 from app.ai.llm import generate_chat_response
 from app.ai.retrieval import search_repository_vectors
@@ -211,12 +211,13 @@ async def delete_repository(repo_id: int, db: AsyncSession = Depends(get_db)):
     try:
         qdrant = get_qdrant_client()
         from qdrant_client.http.models import Filter, FieldCondition, MatchValue
-        qdrant.delete(
-            collection_name=COLLECTION_NAME,
-            points_selector=Filter(
-                must=[FieldCondition(key="repository_id", match=MatchValue(value=repo_id))]
+        with qdrant_lock:
+            qdrant.delete(
+                collection_name=COLLECTION_NAME,
+                points_selector=Filter(
+                    must=[FieldCondition(key="repository_id", match=MatchValue(value=repo_id))]
+                )
             )
-        )
     except Exception as e:
         logger.warning(f"Failed to delete Qdrant points for repo {repo_id}: {e}")
 
@@ -294,12 +295,13 @@ async def get_repository_overview(repo_id: int, db: AsyncSession = Depends(get_d
     qdrant = get_qdrant_client()
     from qdrant_client.http.models import Filter, FieldCondition, MatchValue
     try:
-        res = qdrant.count(
-            collection_name=COLLECTION_NAME,
-            count_filter=Filter(
-                must=[FieldCondition(key="repository_id", match=MatchValue(value=repo_id))]
+        with qdrant_lock:
+            res = qdrant.count(
+                collection_name=COLLECTION_NAME,
+                count_filter=Filter(
+                    must=[FieldCondition(key="repository_id", match=MatchValue(value=repo_id))]
+                )
             )
-        )
         total_chunks = res.count
     except Exception:
         total_chunks = len(files) * 3

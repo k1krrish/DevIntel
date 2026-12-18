@@ -2,23 +2,43 @@ import asyncio
 import logging
 import os
 from qdrant_client.http.models import PointStruct
-from sqlalchemy.ext.asyncio import AsyncSession
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 from .repository_service import (
     update_repository_status,
     update_repository_branch,
     clone_repository,
     detect_cloned_branch,
-    get_repository_by_id,
 )
 from .parsing_service import discover_files, parse_file
 from ..ai.embeddings import generate_embeddings
-from ..integrations.qdrant_client import get_qdrant_client, COLLECTION_NAME
+from ..integrations.qdrant_client import get_qdrant_client, qdrant_lock, COLLECTION_NAME
 from ..models.repository import RepositoryStatus
 from ..core.database import async_session
 
 logger = logging.getLogger(__name__)
+
+# Serialize heavy indexing jobs one at a time to protect Render memory, Qdrant local lock, and Gemini quota
+_indexing_semaphore: Optional[asyncio.Semaphore] = None
+
+def _get_indexing_semaphore() -> asyncio.Semaphore:
+    global _indexing_semaphore
+    if _indexing_semaphore is None:
+        _indexing_semaphore = asyncio.Semaphore(1)
+    return _indexing_semaphore
+
+async def _set_status(repo_id: int, status: RepositoryStatus, error_message: str = None):
+    """Open a fresh short-lived DB transaction for status transitions."""
+    async with async_session() as db:
+        await update_repository_status(db, repo_id, status, error_message)
+
+async def _set_branch(repo_id: int, branch: str):
+    async with async_session() as db:
+        await update_repository_branch(db, repo_id, branch)
+
+def _upsert_points_sync(qdrant_client, points: List[PointStruct]):
+    with qdrant_lock:
+        qdrant_client.upsert(collection_name=COLLECTION_NAME, points=points)
 
 def _discover_and_parse_sync(repo_path: str, repo_id: int) -> List[Dict[str, Any]]:
     """Run file discovery and Tree-sitter parsing synchronously in a worker thread."""
@@ -33,28 +53,29 @@ def _discover_and_parse_sync(repo_path: str, repo_id: int) -> List[Dict[str, Any
     return all_chunks
 
 async def run_indexing_pipeline(repo_id: int, github_url: str):
-    """The main background task for indexing a repository without blocking the event loop."""
-    async with async_session() as db:
+    """The main background task for indexing a repository safely and non-blockingly."""
+    semaphore = _get_indexing_semaphore()
+    async with semaphore:
         try:
             # 1. Update status to CLONING
-            await update_repository_status(db, repo_id, RepositoryStatus.CLONING)
+            await _set_status(repo_id, RepositoryStatus.CLONING)
             
             # 2. Clone Repository in worker thread
             repo_path = await asyncio.to_thread(clone_repository, github_url, repo_id)
             detected_branch = await asyncio.to_thread(detect_cloned_branch, repo_path)
-            await update_repository_branch(db, repo_id, detected_branch)
+            await _set_branch(repo_id, detected_branch)
             
             # 3. Update status to PARSING
-            await update_repository_status(db, repo_id, RepositoryStatus.PARSING)
+            await _set_status(repo_id, RepositoryStatus.PARSING)
             
             # 4. File Discovery & Parsing in worker thread
             all_chunks = await asyncio.to_thread(_discover_and_parse_sync, repo_path, repo_id)
             
             # 5. Update status to EMBEDDING
-            await update_repository_status(db, repo_id, RepositoryStatus.EMBEDDING)
+            await _set_status(repo_id, RepositoryStatus.EMBEDDING)
             
             # 6. Generate Embeddings (in batches) in worker threads
-            batch_size = 25
+            batch_size = 80
             qdrant_client = get_qdrant_client()
             
             for i in range(0, len(all_chunks), batch_size):
@@ -66,7 +87,7 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
                 
                 # Update status to INDEXING to show progress
                 if i == 0:
-                    await update_repository_status(db, repo_id, RepositoryStatus.INDEXING)
+                    await _set_status(repo_id, RepositoryStatus.INDEXING)
                 
                 try:
                     embeddings = await asyncio.wait_for(
@@ -77,7 +98,7 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
                     logger.warning(f"Embedding batch {i} timed out for repo {repo_id}, using zero-vector fallback")
                     embeddings = [[0.0] * 3072 for _ in batch_chunks]
                 
-                # 7. Store in Qdrant
+                # 7. Store in Qdrant under qdrant_lock
                 points = []
                 for idx, chunk in enumerate(batch_chunks):
                     points.append(
@@ -98,17 +119,16 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
                     )
                 
                 if points:
-                    await asyncio.to_thread(
-                        qdrant_client.upsert,
-                        collection_name=COLLECTION_NAME,
-                        points=points,
-                    )
-                await asyncio.sleep(0.35)
+                    await asyncio.to_thread(_upsert_points_sync, qdrant_client, points)
+                await asyncio.sleep(0.4)
             
             # 8. Mark as COMPLETED
-            await update_repository_status(db, repo_id, RepositoryStatus.COMPLETED)
+            await _set_status(repo_id, RepositoryStatus.COMPLETED)
             logger.info(f"Successfully indexed repository {repo_id} ({len(all_chunks)} chunks)")
             
         except Exception as e:
             logger.error(f"Indexing failed for repository {repo_id}: {e}")
-            await update_repository_status(db, repo_id, RepositoryStatus.FAILED, str(e))
+            try:
+                await _set_status(repo_id, RepositoryStatus.FAILED, str(e))
+            except Exception as status_err:
+                logger.error(f"Failed to persist FAILED status for repository {repo_id}: {status_err}")

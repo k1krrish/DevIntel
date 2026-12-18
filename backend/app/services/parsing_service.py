@@ -264,8 +264,8 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
                 "interface_declaration", "module", "enum_item", "object_declaration",
                 # SQL
                 "statement", "create_table", "create_view", "create_index", "create_function", "select_statement",
-                # Markdown
-                "section", "atx_heading",
+                # Markdown (section covers heading + body)
+                "section",
                 # Bash
                 "command",
                 # JSON / YAML / TOML
@@ -273,7 +273,7 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
             }
             # Filter out tiny 1-2 line anonymous/inline nodes that add vector noise
             MIN_LINE_FILTER_TYPES = {"arrow_function", "pair", "block_mapping_pair", "statement", "command"}
-            MAX_CHUNKS_PER_FILE = 80
+            MAX_CHUNKS_PER_FILE = 40
             MAX_CHUNK_CHARS = 6000
             
             def traverse(node):
@@ -341,6 +341,8 @@ def _fallback_chunking(source_code: str, file_path: str, repo_id: int, lang_name
     while i < len(lines):
         chunk_lines = lines[i:i + chunk_size]
         chunk_code = '\n'.join(chunk_lines)
+        if len(chunk_code) > 6000:
+            chunk_code = chunk_code[:6000] + "\n# ... [truncated for embedding]"
         if chunk_code.strip():
             chunks.append({
                 "chunk_id": str(uuid.uuid4()),

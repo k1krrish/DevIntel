@@ -350,6 +350,13 @@ export default function Dashboard() {
                         <span>Studio</span>
                       </Link>
                     </div>
+                  ) : repo.status === 'FAILED' ? (
+                    <span
+                      className="text-xs text-rose-400/90 truncate max-w-[200px]"
+                      title={repo.error_message || 'Indexing failed'}
+                    >
+                      {repo.error_message ? `Error: ${repo.error_message}` : 'Indexing failed'}
+                    </span>
                   ) : (
                     <span className="text-xs text-slate-500 italic">Processing pipeline...</span>
                   )}
