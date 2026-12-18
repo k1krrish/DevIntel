@@ -69,8 +69,8 @@ async def chat_with_repository(repo_id: int, request: ChatRequest, db: AsyncSess
         raise HTTPException(status_code=400, detail="Repository is not fully indexed yet.")
     
     try:
-        # 1. Retrieve
-        raw_chunks = search_repository_vectors(repo_id, request.question, top_k=15)
+        # 1. Retrieve extra candidates so code-aware reranker can surface source implementation over prose docs
+        raw_chunks = search_repository_vectors(repo_id, request.question, top_k=30)
         
         # 2. Rerank
         reranked_chunks = rerank_chunks(request.question, raw_chunks, top_k=5)
@@ -128,13 +128,18 @@ async def search_in_repository(
         raise HTTPException(status_code=400, detail="Repository is not fully indexed yet.")
     
     try:
-        # Retrieve extra chunks to allow for language/type filtering
-        fetch_limit = 40 if (language or symbol_type) else 15
-        results = search_repository_vectors(repo_id, q, top_k=fetch_limit)
-        clean_results = []
         target_lang = normalize_lang(language) if language else None
+        fetch_limit = 30
+        # Push language filter into Qdrant when filtering by a specific language
+        results = search_repository_vectors(repo_id, q, top_k=fetch_limit, language=target_lang)
+        # Fallback if a custom alias wasn't stored verbatim in Qdrant
+        if target_lang and not results:
+            results = search_repository_vectors(repo_id, q, top_k=50)
+        results = rerank_chunks(q, results, top_k=len(results) or 12)
+        clean_results = []
         for r in results:
             r.pop("score", None)
+            r.pop("reranked_score", None)
             chunk_lang = normalize_lang(r.get("language", ""))
             if target_lang and chunk_lang != target_lang:
                 continue

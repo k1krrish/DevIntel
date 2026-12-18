@@ -22,3 +22,25 @@ def test_reranking_keyword_overlap():
     # The second chunk should receive boost because 'authenticate' and 'user' match symbol and path
     assert reranked[0]["chunk_id"] == "2"
     assert reranked[0]["reranked_score"] > reranked[1]["reranked_score"]
+
+def test_reranking_prefers_implementation_code_over_docs():
+    chunks = [
+        {
+            "chunk_id": "doc",
+            "file_path": "wiki/optionality.md",
+            "language": "markdown",
+            "symbol_name": "markdown_block_1",
+            "source_code": "ZodObject schema parsing and strict mode.",
+            "score": 0.78,
+        },
+        {
+            "chunk_id": "code",
+            "file_path": "packages/zod/src/v4/classic/schemas.ts",
+            "language": "typescript",
+            "symbol_name": "ZodObject",
+            "source_code": "export interface ZodObject { parse(): void; }",
+            "score": 0.72,
+        },
+    ]
+    reranked = rerank_chunks("How does ZodObject handle schema parsing?", chunks, top_k=2)
+    assert reranked[0]["chunk_id"] == "code"

@@ -246,8 +246,9 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
 
     chunks = []
     
-    # 1. Tree-sitter parsing
-    if HAS_TREE_SITTER and ext in LANGUAGES:
+    # 1. Tree-sitter parsing for executable source code languages (use clean block chunking for data/docs/markup)
+    NON_CODE_EXTS = {".json", ".yaml", ".yml", ".toml", ".md", ".markdown", ".html", ".htm"}
+    if HAS_TREE_SITTER and ext in LANGUAGES and ext not in NON_CODE_EXTS:
         try:
             parser = Parser(LANGUAGES[ext])
             source_bytes = source_code.encode("utf-8", errors="replace")
@@ -264,15 +265,11 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
                 "interface_declaration", "module", "enum_item", "object_declaration",
                 # SQL
                 "statement", "create_table", "create_view", "create_index", "create_function", "select_statement",
-                # Markdown (section covers heading + body)
-                "section",
                 # Bash
                 "command",
-                # JSON / YAML / TOML
-                "pair", "block_mapping_pair", "table"
             }
             # Filter out tiny 1-2 line anonymous/inline nodes that add vector noise
-            MIN_LINE_FILTER_TYPES = {"arrow_function", "pair", "block_mapping_pair", "statement", "command"}
+            MIN_LINE_FILTER_TYPES = {"arrow_function", "statement", "command"}
             MAX_CHUNKS_PER_FILE = 40
             MAX_CHUNK_CHARS = 6000
             
@@ -308,8 +305,8 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
                             "source_code": chunk_text
                         })
                 
-                # Recurse into containers, but limit nesting inside small functions/pairs
-                if node.type not in ["function_definition", "function_item", "method", "singleton_method", "pair", "block_mapping_pair"]:
+                # Recurse into containers, but limit nesting inside small functions
+                if node.type not in ["function_definition", "function_item", "method", "singleton_method"]:
                     for child in node.children:
                         if len(chunks) >= MAX_CHUNKS_PER_FILE:
                             break
@@ -321,8 +318,8 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
             logger.warning(f"Tree-sitter failed for {file_path}, using fallback: {e}")
             chunks = _fallback_chunking(source_code, file_path, repo_id, lang_name)
     else:
-        # 2. Fallback parsing for unsupported languages or when tree-sitter fails
-        chunks = _fallback_chunking(source_code, file_path, repo_id, lang_name)
+        # 2. Fallback parsing for unsupported/data/markdown languages or when tree-sitter fails
+        chunks = _fallback_chunking(source_code, file_path, repo_id, lang_name, max_chunks=15 if ext in NON_CODE_EXTS or lang_name in {"markdown", "mdx", "rst", "text", "json", "jsonc", "yaml", "toml"} else 40)
         
     # If no chunks were created (e.g. no functions/classes found), chunk the whole file by lines
     if not chunks:
@@ -330,7 +327,7 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
         
     return chunks
 
-def _fallback_chunking(source_code: str, file_path: str, repo_id: int, lang_name: str) -> List[Dict[str, Any]]:
+def _fallback_chunking(source_code: str, file_path: str, repo_id: int, lang_name: str, max_chunks: int = 40) -> List[Dict[str, Any]]:
     """Intelligent line-based chunking as fallback."""
     lines = source_code.split('\n')
     chunks = []
@@ -338,7 +335,7 @@ def _fallback_chunking(source_code: str, file_path: str, repo_id: int, lang_name
     overlap = 10
     
     i = 0
-    while i < len(lines):
+    while i < len(lines) and len(chunks) < max_chunks:
         chunk_lines = lines[i:i + chunk_size]
         chunk_code = '\n'.join(chunk_lines)
         if len(chunk_code) > 6000:

@@ -273,15 +273,16 @@ export default function Workspace() {
     }
   };
 
-  const handleSearch = async (e?: React.FormEvent) => {
+  const handleSearch = async (e?: React.FormEvent, overrideLang?: string) => {
     if (e) e.preventDefault();
     if (!query.trim() || searchLoading) return;
     
+    const activeLang = overrideLang !== undefined ? overrideLang : searchFilterLang;
     setSearchLoading(true);
     try {
       let url = `${API_BASE_URL}/repositories/${id}/search?q=${encodeURIComponent(query)}`;
-      if (searchFilterLang !== 'all') {
-        url += `&language=${encodeURIComponent(searchFilterLang)}`;
+      if (activeLang !== 'all') {
+        url += `&language=${encodeURIComponent(activeLang)}`;
       }
       const res = await fetch(url);
       if (res.ok) {
@@ -758,7 +759,10 @@ export default function Workspace() {
                   <Filter size={12} /> Filter:
                 </span>
                 <button
-                  onClick={() => { setSearchFilterLang('all'); }}
+                  onClick={() => {
+                    setSearchFilterLang('all');
+                    if (query.trim()) handleSearch(undefined, 'all');
+                  }}
                   className={`px-2 py-0.5 rounded text-[11px] font-medium transition whitespace-nowrap ${
                     searchFilterLang === 'all'
                       ? 'bg-blue-600 text-white'
@@ -770,7 +774,10 @@ export default function Workspace() {
                 {availableLanguages.map(lang => (
                   <button
                     key={lang}
-                    onClick={() => { setSearchFilterLang(lang); }}
+                    onClick={() => {
+                      setSearchFilterLang(lang);
+                      if (query.trim()) handleSearch(undefined, lang);
+                    }}
                     className={`px-2 py-0.5 rounded text-[11px] font-medium transition whitespace-nowrap ${
                       searchFilterLang === lang
                         ? 'bg-blue-600 text-white'
