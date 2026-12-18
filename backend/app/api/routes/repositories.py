@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from typing import List, Optional
+import asyncio
 import os
 import shutil
 import logging
@@ -69,8 +70,8 @@ async def chat_with_repository(repo_id: int, request: ChatRequest, db: AsyncSess
         raise HTTPException(status_code=400, detail="Repository is not fully indexed yet.")
     
     try:
-        # 1. Retrieve extra candidates so code-aware reranker can surface source implementation over prose docs
-        raw_chunks = search_repository_vectors(repo_id, request.question, top_k=30)
+        # 1. Retrieve extra candidates in worker thread so event loop stays responsive
+        raw_chunks = await asyncio.to_thread(search_repository_vectors, repo_id, request.question, 30)
         
         # 2. Rerank
         reranked_chunks = rerank_chunks(request.question, raw_chunks, top_k=5)
@@ -88,8 +89,8 @@ async def chat_with_repository(repo_id: int, request: ChatRequest, db: AsyncSess
                 "symbol": chunk["symbol_name"]
             })
             
-        # 4. Generate Answer
-        answer = generate_chat_response(request.question, context_str)
+        # 4. Generate Answer in worker thread
+        answer = await asyncio.to_thread(generate_chat_response, request.question, context_str)
         return {"answer": answer, "sources": sources}
     except Exception as e:
         logger.error(f"Chat error for repo {repo_id}: {e}")
@@ -128,27 +129,30 @@ async def search_in_repository(
         raise HTTPException(status_code=400, detail="Repository is not fully indexed yet.")
     
     try:
-        target_lang = normalize_lang(language) if language else None
-        fetch_limit = 30
-        # Push language filter into Qdrant when filtering by a specific language
-        results = search_repository_vectors(repo_id, q, top_k=fetch_limit, language=target_lang)
-        # Fallback if a custom alias wasn't stored verbatim in Qdrant
-        if target_lang and not results:
-            results = search_repository_vectors(repo_id, q, top_k=50)
-        results = rerank_chunks(q, results, top_k=len(results) or 12)
-        clean_results = []
-        for r in results:
-            r.pop("score", None)
-            r.pop("reranked_score", None)
-            chunk_lang = normalize_lang(r.get("language", ""))
-            if target_lang and chunk_lang != target_lang:
-                continue
-            if symbol_type and symbol_type.lower() not in r.get("symbol_type", "").lower():
-                continue
-            clean_results.append(r)
-            if len(clean_results) >= 12:
-                break
-        return clean_results
+        def _search_sync():
+            target_lang = normalize_lang(language) if language else None
+            fetch_limit = 30
+            # Push language filter into Qdrant when filtering by a specific language
+            results = search_repository_vectors(repo_id, q, top_k=fetch_limit, language=target_lang)
+            # Fallback if a custom alias wasn't stored verbatim in Qdrant
+            if target_lang and not results:
+                results = search_repository_vectors(repo_id, q, top_k=50)
+            results = rerank_chunks(q, results, top_k=len(results) or 12)
+            clean_results = []
+            for r in results:
+                r.pop("score", None)
+                r.pop("reranked_score", None)
+                chunk_lang = normalize_lang(r.get("language", ""))
+                if target_lang and chunk_lang != target_lang:
+                    continue
+                if symbol_type and symbol_type.lower() not in r.get("symbol_type", "").lower():
+                    continue
+                clean_results.append(r)
+                if len(clean_results) >= 12:
+                    break
+            return clean_results
+
+        return await asyncio.to_thread(_search_sync)
     except Exception as e:
         logger.error(f"Search error for repo {repo_id}: {e}")
         return []
@@ -160,7 +164,8 @@ async def generate_code_endpoint(repo_id: int, request: GenerateCodeRequest, db:
         raise HTTPException(status_code=400, detail="Repository is not fully indexed yet.")
     
     try:
-        result = generate_code_grounded(
+        result = await asyncio.to_thread(
+            generate_code_grounded,
             repo_id=repo_id,
             prompt=request.prompt,
             task_type=request.task_type or "custom",
@@ -177,7 +182,8 @@ async def explain_code_endpoint(repo_id: int, request: ExplainCodeRequest, db: A
     repo_dir = os.path.join(settings.REPOS_DIR, str(repo_id))
     
     try:
-        result = explain_code_grounded(
+        result = await asyncio.to_thread(
+            explain_code_grounded,
             repo_id=repo_id,
             repo_dir=repo_dir,
             file_path=request.file_path,
@@ -195,7 +201,7 @@ async def get_repository_graph(repo_id: int, db: AsyncSession = Depends(get_db))
         raise HTTPException(status_code=404, detail="Repository not found")
         
     repo_dir = os.path.join(settings.REPOS_DIR, str(repo_id))
-    return build_architecture_graph(repo_id, repo_dir)
+    return await asyncio.to_thread(build_architecture_graph, repo_id, repo_dir)
 
 @router.get("/{repo_id}/git-insights")
 async def get_repository_git_insights(repo_id: int, db: AsyncSession = Depends(get_db)):
@@ -204,7 +210,7 @@ async def get_repository_git_insights(repo_id: int, db: AsyncSession = Depends(g
         raise HTTPException(status_code=404, detail="Repository not found")
         
     repo_dir = os.path.join(settings.REPOS_DIR, str(repo_id))
-    return get_git_insights(repo_dir)
+    return await asyncio.to_thread(get_git_insights, repo_dir)
 
 @router.delete("/{repo_id}")
 async def delete_repository(repo_id: int, db: AsyncSession = Depends(get_db)):
@@ -330,33 +336,36 @@ async def run_repository_audit(repo_id: int, db: AsyncSession = Depends(get_db))
     if repo.status != RepositoryStatus.COMPLETED:
         raise HTTPException(status_code=400, detail="Repository is not fully indexed yet.")
         
-    audit_queries = [
-        "authentication authorization password token secret jwt session", 
-        "database query connection sql injection sanitization orm", 
-        "error handling exception catch try validation input error",
-        "api route controller endpoint request response cors middleware"
-    ]
-    all_chunks = []
-    for q in audit_queries:
-        all_chunks.extend(search_repository_vectors(repo_id, q, top_k=4))
-        
-    seen = set()
-    unique_chunks = []
-    for c in all_chunks:
-        cid = f"{c.get('file_path')}:{c.get('start_line')}"
-        if cid not in seen:
-            seen.add(cid)
-            unique_chunks.append(c)
+    def _audit_sync():
+        audit_queries = [
+            "authentication authorization password token secret jwt session", 
+            "database query connection sql injection sanitization orm", 
+            "error handling exception catch try validation input error",
+            "api route controller endpoint request response cors middleware"
+        ]
+        all_chunks = []
+        for q in audit_queries:
+            all_chunks.extend(search_repository_vectors(repo_id, q, top_k=4))
             
-    context_str = ""
-    for chunk in unique_chunks[:12]:
-        context_str += f"File: {chunk['file_path']} (Lines {chunk['start_line']}-{chunk['end_line']})\nSymbol: {chunk['symbol_name']}\nCode:\n{chunk['source_code']}\n\n"
-        
-    answer = generate_chat_response(
-        "Conduct a comprehensive, production-grade security, architecture, performance, and code quality audit of this repository. "
-        "Highlight high-risk security flaws, architectural bottlenecks, error-handling gaps, and concrete recommendations.",
-        context_str
-    )
+        seen = set()
+        unique_chunks = []
+        for c in all_chunks:
+            cid = f"{c.get('file_path')}:{c.get('start_line')}"
+            if cid not in seen:
+                seen.add(cid)
+                unique_chunks.append(c)
+                
+        context_str = ""
+        for chunk in unique_chunks[:12]:
+            context_str += f"File: {chunk['file_path']} (Lines {chunk['start_line']}-{chunk['end_line']})\nSymbol: {chunk['symbol_name']}\nCode:\n{chunk['source_code']}\n\n"
+            
+        return generate_chat_response(
+            "Conduct a comprehensive, production-grade security, architecture, performance, and code quality audit of this repository. "
+            "Highlight high-risk security flaws, architectural bottlenecks, error-handling gaps, and concrete recommendations.",
+            context_str
+        )
+
+    answer = await asyncio.to_thread(_audit_sync)
     return {
         "repository": f"{repo.owner}/{repo.name}",
         "report": answer,

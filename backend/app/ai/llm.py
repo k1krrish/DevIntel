@@ -1,4 +1,5 @@
 from google import genai
+from google.genai import types
 from ..core.config import settings
 import logging
 
@@ -6,7 +7,10 @@ logger = logging.getLogger(__name__)
 
 def get_gemini_client():
     if settings.GEMINI_API_KEY:
-        return genai.Client(api_key=settings.GEMINI_API_KEY)
+        return genai.Client(
+            api_key=settings.GEMINI_API_KEY,
+            http_options=types.HttpOptions(timeout=30000),
+        )
     return None
 
 SYSTEM_INSTRUCTION = """
