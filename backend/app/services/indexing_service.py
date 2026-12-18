@@ -54,7 +54,7 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
             await update_repository_status(db, repo_id, RepositoryStatus.EMBEDDING)
             
             # 6. Generate Embeddings (in batches) in worker threads
-            batch_size = 50
+            batch_size = 25
             qdrant_client = get_qdrant_client()
             
             for i in range(0, len(all_chunks), batch_size):
@@ -68,7 +68,14 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
                 if i == 0:
                     await update_repository_status(db, repo_id, RepositoryStatus.INDEXING)
                 
-                embeddings = await asyncio.to_thread(generate_embeddings, texts_to_embed)
+                try:
+                    embeddings = await asyncio.wait_for(
+                        asyncio.to_thread(generate_embeddings, texts_to_embed),
+                        timeout=90.0,
+                    )
+                except asyncio.TimeoutError:
+                    logger.warning(f"Embedding batch {i} timed out for repo {repo_id}, using zero-vector fallback")
+                    embeddings = [[0.0] * 3072 for _ in batch_chunks]
                 
                 # 7. Store in Qdrant
                 points = []
@@ -96,7 +103,7 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
                         collection_name=COLLECTION_NAME,
                         points=points,
                     )
-                await asyncio.sleep(0.25)
+                await asyncio.sleep(0.35)
             
             # 8. Mark as COMPLETED
             await update_repository_status(db, repo_id, RepositoryStatus.COMPLETED)

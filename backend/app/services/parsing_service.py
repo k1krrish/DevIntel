@@ -194,7 +194,12 @@ def discover_files(repo_path: str) -> List[str]:
         ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico",
         ".mp4", ".mov", ".avi", ".zip", ".tar", ".gz", ".7z",
         ".pdf", ".bin", ".exe", ".dll", ".so", ".class", ".dylib",
-        ".pyc", ".pyo", ".lock", ".woff", ".woff2", ".ttf", ".eot"
+        ".pyc", ".pyo", ".lock", ".woff", ".woff2", ".ttf", ".eot", ".map"
+    }
+    ignored_filenames = {
+        "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb",
+        "cargo.lock", "poetry.lock", "uv.lock", "composer.lock",
+        "gemfile.lock", "pipfile.lock"
     }
     
     files_to_index = []
@@ -204,7 +209,10 @@ def discover_files(repo_path: str) -> List[str]:
         dirs[:] = [d for d in dirs if d not in ignored_dirs and not d.startswith(".")]
         
         for file in files:
-            ext = os.path.splitext(file)[1].lower()
+            lower_file = file.lower()
+            if lower_file in ignored_filenames or lower_file.endswith(".min.js") or lower_file.endswith(".min.css"):
+                continue
+            ext = os.path.splitext(lower_file)[1]
             if ext in ignored_exts:
                 continue
                 
@@ -265,7 +273,8 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
             }
             # Filter out tiny 1-2 line anonymous/inline nodes that add vector noise
             MIN_LINE_FILTER_TYPES = {"arrow_function", "pair", "block_mapping_pair", "statement", "command"}
-            MAX_CHUNKS_PER_FILE = 150
+            MAX_CHUNKS_PER_FILE = 80
+            MAX_CHUNK_CHARS = 6000
             
             def traverse(node):
                 if len(chunks) >= MAX_CHUNKS_PER_FILE:
@@ -283,6 +292,9 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
                             if child.type in ["identifier", "name", "type_identifier", "field_identifier", "property_identifier", "table_name", "key"]:
                                 name = source_bytes[child.start_byte:child.end_byte].decode("utf-8", errors="replace")
                                 break
+                        chunk_text = source_bytes[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
+                        if len(chunk_text) > MAX_CHUNK_CHARS:
+                            chunk_text = chunk_text[:MAX_CHUNK_CHARS] + "\n# ... [truncated for embedding]"
                                 
                         chunks.append({
                             "chunk_id": str(uuid.uuid4()),
@@ -293,7 +305,7 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
                             "symbol_type": node.type,
                             "start_line": start_line,
                             "end_line": end_line,
-                            "source_code": source_bytes[node.start_byte:node.end_byte].decode("utf-8", errors="replace")
+                            "source_code": chunk_text
                         })
                 
                 # Recurse into containers, but limit nesting inside small functions/pairs

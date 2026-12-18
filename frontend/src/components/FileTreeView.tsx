@@ -82,7 +82,7 @@ export default function FileTreeView({ files, filterActive, onInspect }: Props) 
 
   const renderNode = (node: TreeNode, depth: number): React.ReactNode => {
     if (node.isDir) {
-      const isOpen = filterActive || expandedDirs.has(node.path) || depth === 0;
+      const isOpen = filterActive || expandedDirs.has(node.path);
       return (
         <div key={`dir:${node.path}`}>
           <button

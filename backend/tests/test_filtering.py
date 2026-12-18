@@ -20,13 +20,19 @@ def test_file_filtering_and_discovery():
         with open(os.path.join(node_dir, "pkg.js"), "w") as f:
             f.write("console.log()")
 
-        # Create ignored extension
+        # Create ignored extension & lockfiles
         img_file = os.path.join(tmpdir, "banner.png")
         with open(img_file, "wb") as f:
             f.write(b"\x89PNG")
+        with open(os.path.join(tmpdir, "pnpm-lock.yaml"), "w") as f:
+            f.write("lockfileVersion: '9.0'\n")
+        with open(os.path.join(tmpdir, "package-lock.json"), "w") as f:
+            f.write("{}")
 
         discovered = discover_files(tmpdir)
         assert py_file in discovered
         assert not any(".git" in f for f in discovered)
         assert not any("node_modules" in f for f in discovered)
         assert not any(f.endswith(".png") for f in discovered)
+        assert not any("pnpm-lock.yaml" in f for f in discovered)
+        assert not any("package-lock.json" in f for f in discovered)

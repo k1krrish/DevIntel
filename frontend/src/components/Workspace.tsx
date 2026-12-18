@@ -966,6 +966,7 @@ export default function Workspace() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[460px] overflow-y-auto pr-1">
                     {graphData.nodes
                       .filter(node => selectedGraphFolder === 'all' || node.folder === selectedGraphFolder)
+                      .slice(0, 120)
                       .map((node, idx) => (
                         <div
                           key={idx}
@@ -984,6 +985,11 @@ export default function Workspace() {
                         </div>
                       ))}
                   </div>
+                  {graphData.nodes.filter(node => selectedGraphFolder === 'all' || node.folder === selectedGraphFolder).length > 120 && (
+                    <div className="text-[11px] text-slate-500 mt-2 text-center">
+                      Showing first 120 nodes for smooth rendering — select a module filter above to inspect specific folders.
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
