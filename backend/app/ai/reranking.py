@@ -42,8 +42,19 @@ def rerank_chunks(query: str, chunks: List[Dict[str, Any]], top_k: int = 5) -> L
             
         # Boost if symbol name matches
         if symbol_name and symbol_name != "anonymous":
-            if any(word == symbol_name or word in symbol_name for word in query_words):
+            if symbol_name in query_words or symbol_name.lstrip("$") in query_words:
+                score += 0.35
+            elif any(word in symbol_name for word in query_words):
+                score += 0.2
+
+        # Extra boost when source code contains a definition of a queried symbol
+        for word in query_words:
+            if len(word) >= 4 and any(
+                decl in source_lower
+                for decl in (f"class {word}", f"interface {word}", f"def {word}", f"function {word}", f"const {word}", f"type {word}")
+            ):
                 score += 0.25
+                break
 
         # Boost if source code literally contains key query identifiers
         identifier_hits = sum(1 for word in query_words if len(word) >= 4 and word in source_lower)

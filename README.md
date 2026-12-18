@@ -53,9 +53,10 @@
 * **Grounded Codebase Q&A**: Ask architectural, algorithmic, or functional questions about any indexed repository with multi-turn chat and markdown export.
 * **Semantic Code Search**: Search concepts like *"jwt token verification"* or *"database connection pool"* to find exact functions across 25+ languages.
 * **25+ Tree-sitter AST Grammars**: Parses functions, classes, interfaces, and methods as semantic AST units rather than arbitrary line slices.
-* **Interactive Architecture & Dependency Graph**: Maps internal cross-file imports, detects central hub files, and groups components into module clusters.
+* **Interactive Architecture & Dependency Graph**: Interactive SVG dependency topology with gold-dashed hub rings, cross-file import mapping (JS/TS ESM, Python relative/`src/`, C/C++), and module cluster filtering.
 * **Code Studio (AI Generator & Refactorer)**: Generates unit tests, API endpoints, type definitions, and refactored code grounded in repository patterns.
-* **Interactive Code Viewer with AI Explainer**: Inspect files with syntax highlighting and line numbers, and trigger 1-click architectural and security explanations.
+* **Collapsible Folder Tree & Code Viewer**: Expandable directory explorer with instant filtering, syntax-highlighted Code Viewer modal, and 1-click AI explanations.
+* **Hybrid Qdrant + Lexical Retrieval**: Combines 3072-dim Qdrant vector similarity, payload symbol matching, and code-first reranking with automatic deterministic fallback under API rate limits.
 * **Git Insights & Activity Feed**: Inspects recent commit history, authors, commit timestamps, and top contributor rankings.
 * **Automated Security & Architecture Audits**: 1-click comprehensive security, error-handling, and architectural audit reports.
 * **Prompt Injection Defenses**: Hardened system instructions reject untrusted repository code tampering.
@@ -80,6 +81,18 @@
 * **AI Engine**: Google GenAI SDK (`gemini-embedding-001` & `gemini-flash-lite-latest`)
 * **Frontend**: React 18, Vite, TypeScript, Tailwind CSS, Lucide Icons, React Markdown
 * **Deployment**: Vercel (Frontend Global CDN) + Render.com (Backend Docker Web Service)
+
+---
+
+## 📊 Verified Production Benchmarks
+
+Benchmarked end-to-end on the live Vercel + Render cloud deployment:
+
+| Tier | Repository | Files | AST Vector Chunks | Indexing Latency | Dependency Graph |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **Small** | `pallets/itsdangerous` (Python) | 36 | 126 | **16.9s** | 36 nodes · 32 edges · 4 clusters |
+| **Medium** | `expressjs/express` (JavaScript) | 210 | 381 | **22.0s** | 210 nodes · 58 edges · 6 clusters |
+| **Big** | `colinhacks/zod` (TypeScript) | 647 | 2,296 | **90.9s** | 647 nodes · 635 edges · 6 clusters |
 
 ---
 
@@ -114,6 +127,9 @@ npm run dev
 ```
 
 Visit `http://localhost:5173` to start pairing with DevIntel locally.
+
+### 4. Quick Launch (Windows)
+Double-click [`start.bat`](start.bat) to start both the FastAPI backend and Vite frontend and open `http://localhost:5173` automatically.
 
 ---
 

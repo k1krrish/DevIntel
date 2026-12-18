@@ -71,10 +71,10 @@ async def chat_with_repository(repo_id: int, request: ChatRequest, db: AsyncSess
     
     try:
         # 1. Retrieve extra candidates in worker thread so event loop stays responsive
-        raw_chunks = await asyncio.to_thread(search_repository_vectors, repo_id, request.question, 30)
+        raw_chunks = await asyncio.to_thread(search_repository_vectors, repo_id, request.question, 40)
         
-        # 2. Rerank
-        reranked_chunks = rerank_chunks(request.question, raw_chunks, top_k=5)
+        # 2. Rerank (top 8 gives Gemini richer implementation context without latency cost)
+        reranked_chunks = rerank_chunks(request.question, raw_chunks, top_k=8)
         
         # 3. Construct Context
         context_str = ""
