@@ -21,13 +21,12 @@ def generate_embeddings(texts: List[str]) -> List[List[float]]:
         logger.error("Cannot generate embeddings, no API key.")
         return [[0.0] * 3072 for _ in texts]
 
-    # Keep each embedding payload compact (~1800 chars ≈ 450 tokens) to avoid Gemini TPM throttling
+    # Keep each embedding payload compact (~700 chars ≈ 175 tokens) to avoid Gemini TPM throttling
     # while full source_code remains preserved in Qdrant payload for RAG and viewer display
-    safe_texts = [t[:1800] if len(t) > 1800 else t for t in texts]
+    safe_texts = [t[:700] if len(t) > 700 else t for t in texts]
     
-    max_retries = 5
-    backoff = 2.0
-    for attempt in range(max_retries):
+    backoffs = [5.0, 10.0, 20.0, 30.0]
+    for attempt in range(len(backoffs) + 1):
         try:
             response = client.models.embed_content(
                 model='gemini-embedding-001',
@@ -35,10 +34,10 @@ def generate_embeddings(texts: List[str]) -> List[List[float]]:
             )
             return [emb.values for emb in response.embeddings]
         except Exception as e:
-            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                logger.warning(f"Embedding rate limit hit, backing off {backoff}s (attempt {attempt + 1}/{max_retries})...")
-                time.sleep(backoff)
-                backoff = min(backoff * 2, 25.0)
+            if ("429" in str(e) or "RESOURCE_EXHAUSTED" in str(e)) and attempt < len(backoffs):
+                wait_s = backoffs[attempt]
+                logger.warning(f"Embedding rate limit hit, backing off {wait_s}s (attempt {attempt + 1}/{len(backoffs)})...")
+                time.sleep(wait_s)
             else:
                 logger.error(f"Error generating embeddings: {e}")
                 break

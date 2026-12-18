@@ -246,9 +246,15 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
 
     chunks = []
     
-    # 1. Tree-sitter parsing for executable source code languages (use clean block chunking for data/docs/markup)
-    NON_CODE_EXTS = {".json", ".yaml", ".yml", ".toml", ".md", ".markdown", ".html", ".htm"}
-    if HAS_TREE_SITTER and ext in LANGUAGES and ext not in NON_CODE_EXTS:
+    # 1. Tree-sitter parsing for core implementation files; compact block chunking for data/docs/tests/bench
+    NON_CODE_EXTS = {".json", ".jsonc", ".yaml", ".yml", ".toml", ".md", ".mdx", ".markdown", ".rst", ".html", ".htm"}
+    norm_path_lower = file_path.replace("\\", "/").lower()
+    is_aux_file = (
+        ext in NON_CODE_EXTS
+        or any(seg in norm_path_lower for seg in ("/test/", "/tests/", "/__tests__/", "/bench/", "/docs/", "/docs-v3/", "/wiki/", "/examples/"))
+        or any(sfx in norm_path_lower for sfx in (".test.", ".spec."))
+    )
+    if HAS_TREE_SITTER and ext in LANGUAGES and not is_aux_file:
         try:
             parser = Parser(LANGUAGES[ext])
             source_bytes = source_code.encode("utf-8", errors="replace")
@@ -318,8 +324,14 @@ def parse_file(file_path: str, repo_id: int) -> List[Dict[str, Any]]:
             logger.warning(f"Tree-sitter failed for {file_path}, using fallback: {e}")
             chunks = _fallback_chunking(source_code, file_path, repo_id, lang_name)
     else:
-        # 2. Fallback parsing for unsupported/data/markdown languages or when tree-sitter fails
-        chunks = _fallback_chunking(source_code, file_path, repo_id, lang_name, max_chunks=15 if ext in NON_CODE_EXTS or lang_name in {"markdown", "mdx", "rst", "text", "json", "jsonc", "yaml", "toml"} else 40)
+        # 2. Compact block chunking for auxiliary (docs/tests/bench/config) or non-AST files
+        chunks = _fallback_chunking(
+            source_code,
+            file_path,
+            repo_id,
+            lang_name,
+            max_chunks=6 if is_aux_file else 30,
+        )
         
     # If no chunks were created (e.g. no functions/classes found), chunk the whole file by lines
     if not chunks:

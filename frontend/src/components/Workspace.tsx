@@ -230,6 +230,15 @@ export default function Workspace() {
     }
   }, [repo?.status]);
 
+  // Live-tick vector chunk counts while EMBEDDING / INDEXING is active
+  useEffect(() => {
+    if (!repo?.status || !['EMBEDDING', 'INDEXING'].includes(repo.status)) return;
+    const overviewInterval = setInterval(() => {
+      fetchOverview();
+    }, 5000);
+    return () => clearInterval(overviewInterval);
+  }, [repo?.status, id]);
+
   useEffect(() => {
     if (activeTab === 'graph' && !graphData) {
       fetchGraph();
@@ -424,6 +433,7 @@ export default function Workspace() {
   }
 
   const isCompleted = repo.status === 'COMPLETED';
+  const isFailed = repo.status === 'FAILED';
   const availableLanguages = overview?.languages ? Object.keys(overview.languages) : [];
 
   return (
@@ -474,6 +484,13 @@ export default function Workspace() {
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                 <CheckCircle2 size={13} className="text-emerald-400" />
                 Index Ready
+              </span>
+            ) : isFailed ? (
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                title={repo.error_message || 'Indexing failed'}
+              >
+                FAILED
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse">
@@ -708,7 +725,13 @@ export default function Workspace() {
             >
               <input
                 type="text"
-                placeholder={isCompleted ? "Ask a question about this repository..." : "Indexing in progress..."}
+                placeholder={
+                  isFailed
+                    ? "Indexing failed — go back to Repositories to retry or delete"
+                    : isCompleted
+                    ? "Ask a question about this repository..."
+                    : "Indexing in progress..."
+                }
                 disabled={!isCompleted || chatLoading}
                 value={query}
                 onChange={e => setQuery(e.target.value)}

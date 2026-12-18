@@ -74,8 +74,8 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
             # 5. Update status to EMBEDDING
             await _set_status(repo_id, RepositoryStatus.EMBEDDING)
             
-            # 6. Generate Embeddings (in batches of 100, Gemini's max batch size) in worker threads
-            batch_size = 100
+            # 6. Generate Embeddings in paced batches (~8.7k tokens/batch) to avoid Gemini TPM 429 penalties
+            batch_size = 50
             qdrant_client = get_qdrant_client()
             
             for i in range(0, len(all_chunks), batch_size):
@@ -120,7 +120,7 @@ async def run_indexing_pipeline(repo_id: int, github_url: str):
                 
                 if points:
                     await asyncio.to_thread(_upsert_points_sync, qdrant_client, points)
-                await asyncio.sleep(0.4)
+                await asyncio.sleep(1.5)
             
             # 8. Mark as COMPLETED
             await _set_status(repo_id, RepositoryStatus.COMPLETED)
