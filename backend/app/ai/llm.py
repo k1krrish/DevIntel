@@ -122,7 +122,7 @@ Explain the provided code thoroughly and objectively.
 Cover:
 1. High-Level Purpose & Architectural Role
 2. Step-by-Step Logic Breakdown
-3. Time & Space Complexity
+3. Time & Space Complexity (write complexity in plain text like O(N) or O(1), never wrap in LaTeX $...$ math delimiters)
 4. Security Considerations & Edge Cases
 5. Suggested Documentation (Docstring / JSDoc / Type annotations)
 """

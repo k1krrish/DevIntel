@@ -1135,6 +1135,22 @@ export default function Workspace() {
                 </button>
               </div>
 
+              {genResult.relevant_files.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="text-slate-500 mr-1">Referenced context:</span>
+                  {genResult.relevant_files.map((rf, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => openCodeViewer(rf)}
+                      className="px-2 py-0.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white font-mono border border-slate-700/80 transition"
+                    >
+                      {rf}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <pre className="p-4 rounded-xl bg-slate-950 font-mono text-xs text-slate-200 overflow-x-auto max-h-96 leading-relaxed border border-slate-800/80">
                 <code>{genResult.generated_code}</code>
               </pre>
