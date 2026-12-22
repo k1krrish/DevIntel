@@ -32,6 +32,7 @@ import {
 import { API_BASE_URL } from '../config';
 import ArchitectureGraphView from './ArchitectureGraphView';
 import FileTreeView from './FileTreeView';
+import SpatialCanvasView from './SpatialCanvasView';
 
 interface Source {
   file: string;
@@ -96,8 +97,8 @@ export default function Workspace() {
   const initialTab = (searchParams.get('tab') as any) || 'chat';
 
   const [repo, setRepo] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'chat' | 'search' | 'graph' | 'generate' | 'files' | 'overview'>(
-    ['chat', 'search', 'graph', 'generate', 'files', 'overview'].includes(initialTab) ? initialTab : 'chat'
+  const [activeTab, setActiveTab] = useState<'chat' | 'search' | 'graph' | 'canvas' | 'generate' | 'files' | 'overview'>(
+    ['chat', 'search', 'graph', 'canvas', 'generate', 'files', 'overview'].includes(initialTab) ? initialTab : 'chat'
   );
   const [query, setQuery] = useState('');
   
@@ -240,7 +241,7 @@ export default function Workspace() {
   }, [repo?.status, id]);
 
   useEffect(() => {
-    if (activeTab === 'graph' && !graphData) {
+    if ((activeTab === 'graph' || activeTab === 'canvas') && !graphData) {
       fetchGraph();
     }
   }, [activeTab]);
@@ -439,7 +440,7 @@ export default function Workspace() {
   return (
     <div className="flex-1 flex flex-col space-y-5">
       {/* Top Header Card */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+      <div className="prism-card prism-border-glow rounded-2xl p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link 
@@ -502,13 +503,13 @@ export default function Workspace() {
         </div>
 
         {/* Workspace Navigation Tabs */}
-        <div className="flex items-center gap-2 mt-5 pt-4 border-t border-slate-800/80 overflow-x-auto pb-1">
+        <div className="flex items-center gap-2 mt-5 pt-4 border-t border-white/10 overflow-x-auto pb-1">
           <button
             onClick={() => handleTabChange('chat')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
               activeTab === 'chat'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-gradient-to-r from-[#00f5d4] to-[#3a86ff] text-slate-950 shadow-[0_0_18px_rgba(0,245,212,0.35)]'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
             }`}
           >
             <MessageSquare size={14} />
@@ -517,10 +518,10 @@ export default function Workspace() {
 
           <button
             onClick={() => handleTabChange('search')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
               activeTab === 'search'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-gradient-to-r from-[#3a86ff] to-[#9d4edd] text-white shadow-[0_0_18px_rgba(58,134,255,0.35)]'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
             }`}
           >
             <Search size={14} />
@@ -529,22 +530,34 @@ export default function Workspace() {
 
           <button
             onClick={() => handleTabChange('graph')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
               activeTab === 'graph'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-gradient-to-r from-[#9d4edd] to-[#ff2a85] text-white shadow-[0_0_18px_rgba(157,78,221,0.4)]'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
             }`}
           >
             <Network size={14} />
-            <span>Architecture Graph</span>
+            <span>3D Galaxy</span>
+          </button>
+
+          <button
+            onClick={() => handleTabChange('canvas')}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === 'canvas'
+                ? 'bg-gradient-to-r from-[#ffb703] to-[#ff2a85] text-slate-950 shadow-[0_0_18px_rgba(255,183,3,0.4)]'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
+            }`}
+          >
+            <Sparkles size={14} />
+            <span>Spatial Canvas</span>
           </button>
 
           <button
             onClick={() => handleTabChange('generate')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
               activeTab === 'generate'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-gradient-to-r from-[#00f5d4] to-[#10b981] text-slate-950 shadow-[0_0_18px_rgba(0,245,212,0.35)]'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
             }`}
           >
             <Wand2 size={14} />
@@ -553,10 +566,10 @@ export default function Workspace() {
 
           <button
             onClick={() => handleTabChange('files')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
               activeTab === 'files'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-white/15 text-white border border-white/20'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
             }`}
           >
             <FolderTree size={14} />
@@ -565,10 +578,10 @@ export default function Workspace() {
 
           <button
             onClick={() => handleTabChange('overview')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
               activeTab === 'overview'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                ? 'bg-white/15 text-white border border-white/20'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
             }`}
           >
             <BarChart3 size={14} />
@@ -1025,6 +1038,23 @@ export default function Workspace() {
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB: SPATIAL INFINITE CANVAS */}
+      {activeTab === 'canvas' && (
+        <SpatialCanvasView
+          repoName={repo.name}
+          overview={overview}
+          hubFiles={graphData?.summary?.hub_files || []}
+          files={files}
+          chatHistory={chatHistory}
+          chatLoading={chatLoading}
+          query={query}
+          setQuery={setQuery}
+          onSendChat={handleChat}
+          onOpenFile={(path) => openCodeViewer(path)}
+          onJumpTab={(t) => handleTabChange(t)}
+        />
       )}
 
       {/* TAB 4: CODE STUDIO (GENERATE & REFACTOR) */}

@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  GitBranch, 
-  Trash2, 
-  Sparkles, 
-  CheckCircle2, 
-  AlertCircle, 
-  Clock, 
+import {
+  GitBranch,
+  Trash2,
+  Sparkles,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
   ArrowRight,
   Search,
   MessageSquare,
@@ -14,9 +14,12 @@ import {
   Wand2,
   FolderTree,
   ExternalLink,
-  Code2
+  Code2,
+  Layers,
+  Cpu,
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
+import NeuralCoreCanvas from './NeuralCoreCanvas';
 
 interface Repository {
   id: number;
@@ -67,7 +70,7 @@ export default function Dashboard() {
         method: 'DELETE',
       });
       if (res.ok) {
-        setRepos(prev => prev.filter(r => r.id !== id));
+        setRepos((prev) => prev.filter((r) => r.id !== id));
       }
     } catch (err) {
       console.error(err);
@@ -82,7 +85,7 @@ export default function Dashboard() {
       const res = await fetch(`${API_BASE_URL}/repositories`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ github_url: url })
+        body: JSON.stringify({ github_url: url }),
       });
       if (res.ok) {
         fetchRepos();
@@ -98,163 +101,192 @@ export default function Dashboard() {
     switch (status) {
       case 'COMPLETED':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 size={13} className="text-emerald-400" />
-            Ready
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#00f5d4]/10 text-[#00f5d4] border border-[#00f5d4]/30 shadow-[0_0_12px_rgba(0,245,212,0.2)]">
+            <CheckCircle2 size={12} />
+            READY
           </span>
         );
       case 'FAILED':
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">
-            <AlertCircle size={13} className="text-rose-400" />
-            Failed
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#ff2a85]/10 text-[#ff2a85] border border-[#ff2a85]/30">
+            <AlertCircle size={12} />
+            FAILED
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 animate-pulse">
-            <Clock size={13} className="text-blue-400 animate-spin" />
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#ffb703]/10 text-[#ffb703] border border-[#ffb703]/30 animate-pulse">
+            <Clock size={12} className="animate-spin" />
             {status}
           </span>
         );
     }
   };
 
-  const filteredRepos = repos.filter(r => 
-    r.name.toLowerCase().includes(filterQuery.toLowerCase()) ||
-    r.owner.toLowerCase().includes(filterQuery.toLowerCase()) ||
-    r.status.toLowerCase().includes(filterQuery.toLowerCase())
+  const filteredRepos = repos.filter(
+    (r) =>
+      r.name.toLowerCase().includes(filterQuery.toLowerCase()) ||
+      r.owner.toLowerCase().includes(filterQuery.toLowerCase()) ||
+      r.status.toLowerCase().includes(filterQuery.toLowerCase())
   );
+
+  const readyCount = repos.filter((r) => r.status === 'COMPLETED').length;
 
   return (
     <div className="space-y-8">
-      {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-950/70 via-indigo-950/40 to-slate-900 border border-blue-500/20 p-8 shadow-2xl">
-        <div className="relative z-10 max-w-3xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-300 border border-blue-500/20 mb-3">
-            <Sparkles size={14} className="text-blue-400" />
-            Semantic AST Codebase Intelligence & Pair Programmer
-          </div>
-          <h1 className="text-3xl font-extrabold text-white tracking-tight sm:text-4xl">
-            Explore and build across codebases with deep AI intelligence.
-          </h1>
-          <p className="mt-3 text-slate-300 text-sm leading-relaxed">
-            DevIntel indexes GitHub repositories with 25+ Tree-sitter AST grammars, builds semantic vector indexes with Qdrant and Gemini embeddings, maps dependency architecture graphs, and writes grounded code.
-          </p>
-        </div>
+      {/* Cyber-Prism Hero Banner with Live Blender 3D Neural Core */}
+      <div className="prism-card prism-border-glow rounded-3xl p-6 sm:p-8 overflow-hidden">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-8 space-y-5 relative z-10">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-gradient-to-r from-[#00f5d4]/15 via-[#3a86ff]/15 to-[#ff2a85]/15 text-[#00f5d4] border border-[#00f5d4]/30">
+              <Sparkles size={14} className="text-[#ff2a85]" />
+              <span>SEMANTIC AST INTELLIGENCE // 3D GALAXY + SPATIAL HUD</span>
+            </div>
 
-        {/* Quick Stats Grid */}
-        <div className="mt-6 pt-6 border-t border-slate-800/80 grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 backdrop-blur-sm">
-            <div className="text-xs text-slate-400 font-medium">Indexed Repos</div>
-            <div className="text-2xl font-bold text-white mt-1">
-              {repos.filter(r => r.status === 'COMPLETED').length} <span className="text-xs text-slate-500 font-normal">ready</span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] text-white">
+              Command your codebases in{' '}
+              <span className="prism-text">hyper-dimensional AI.</span>
+            </h1>
+
+            <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl">
+              DevIntel parses repositories with 25+ Tree-sitter AST grammars, indexes Qdrant + Gemini embeddings, renders interactive 3D dependency galaxies, and powers grounded code synthesis.
+            </p>
+
+            {/* Telemetry Stat Pods */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              <div className="rounded-2xl bg-black/40 border border-[#00f5d4]/25 p-3.5 backdrop-blur-md">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Indexed Repos</div>
+                <div className="text-2xl font-bold text-[#00f5d4] mt-1 font-mono">
+                  {readyCount} <span className="text-xs text-slate-400 font-normal">ready</span>
+                </div>
+              </div>
+              <div className="rounded-2xl bg-black/40 border border-[#3a86ff]/25 p-3.5 backdrop-blur-md">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Vector Core</div>
+                <div className="text-2xl font-bold text-[#3a86ff] mt-1">Qdrant</div>
+              </div>
+              <div className="rounded-2xl bg-black/40 border border-[#ff2a85]/25 p-3.5 backdrop-blur-md">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">AST Grammars</div>
+                <div className="text-2xl font-bold text-[#ff2a85] mt-1">25+ Langs</div>
+              </div>
+              <div className="rounded-2xl bg-black/40 border border-[#ffb703]/25 p-3.5 backdrop-blur-md">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Neural RAG</div>
+                <div className="text-2xl font-bold text-[#ffb703] mt-1">Gemini Flash</div>
+              </div>
             </div>
           </div>
-          <div className="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 backdrop-blur-sm">
-            <div className="text-xs text-slate-400 font-medium">Vector Engine</div>
-            <div className="text-2xl font-bold text-blue-400 mt-1">Qdrant</div>
-          </div>
-          <div className="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 backdrop-blur-sm">
-            <div className="text-xs text-slate-400 font-medium">Supported Languages</div>
-            <div className="text-2xl font-bold text-indigo-400 mt-1">25+ Languages</div>
-          </div>
-          <div className="bg-slate-900/70 p-3.5 rounded-xl border border-slate-800 backdrop-blur-sm">
-            <div className="text-xs text-slate-400 font-medium">AI Pair Engine</div>
-            <div className="text-2xl font-bold text-emerald-400 mt-1">Gemini Flash RAG</div>
+
+          {/* Live Blender 3D Neural Core Viewport */}
+          <div className="lg:col-span-4 relative h-64 sm:h-72 lg:h-80 rounded-2xl bg-black/40 border border-white/10 overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,245,212,0.16),rgba(255,42,133,0.12),transparent_70%)] pointer-events-none" />
+            <NeuralCoreCanvas />
+            <div className="pointer-events-none absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] font-mono text-slate-400">
+              <span className="flex items-center gap-1.5 text-[#00f5d4]">
+                <Cpu size={11} /> BLENDER 3D CORE
+              </span>
+              <span>DRAG TO ORBIT</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 1-Click Starter Repositories Section */}
-      <div className="bg-slate-900/40 border border-slate-800/80 rounded-xl p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+      {/* 1-Click Multi-Language Starters */}
+      <div className="prism-card rounded-2xl p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
-            <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
-              <Code2 size={16} className="text-blue-400" />
-              1-Click Multi-Language Starters
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Code2 size={16} className="text-[#00f5d4]" />
+              <span>1-Click Multi-Language Starters</span>
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Instantly index popular open-source repositories to test DevIntel across languages.
+              Launch instant AST + vector indexing on curated open-source repositories.
             </p>
           </div>
+          <span className="text-[11px] font-mono text-[#ffb703] flex items-center gap-1">
+            <Layers size={12} /> INSTANT PIPELINE
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <button
-            onClick={() => quickAdd('https://github.com/gothinkster/node-express-realworld-example-app', 'Express')}
-            disabled={addingTemplate !== null}
-            className="flex flex-col p-3 rounded-lg bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-blue-500/40 text-left transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white group-hover:text-blue-400 transition">TypeScript & Node</span>
-              <span className="px-1.5 py-0.5 text-[10px] bg-blue-500/10 text-blue-400 rounded">Fullstack</span>
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1 font-mono truncate">RealWorld Express API</div>
-          </button>
-
-          <button
-            onClick={() => quickAdd('https://github.com/bottlepy/bottle', 'Bottle')}
-            disabled={addingTemplate !== null}
-            className="flex flex-col p-3 rounded-lg bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-indigo-500/40 text-left transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white group-hover:text-indigo-400 transition">Python Web</span>
-              <span className="px-1.5 py-0.5 text-[10px] bg-indigo-500/10 text-indigo-400 rounded">Micro-framework</span>
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1 font-mono truncate">bottlepy/bottle</div>
-          </button>
-
-          <button
-            onClick={() => quickAdd('https://github.com/fatih/color', 'ColorGo')}
-            disabled={addingTemplate !== null}
-            className="flex flex-col p-3 rounded-lg bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-500/40 text-left transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white group-hover:text-cyan-400 transition">Golang Package</span>
-              <span className="px-1.5 py-0.5 text-[10px] bg-cyan-500/10 text-cyan-400 rounded">Go AST</span>
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1 font-mono truncate">fatih/color</div>
-          </button>
-
-          <button
-            onClick={() => quickAdd('https://github.com/octocat/Spoon-Knife', 'SpoonKnife')}
-            disabled={addingTemplate !== null}
-            className="flex flex-col p-3 rounded-lg bg-slate-900/80 hover:bg-slate-800/80 border border-slate-800 hover:border-emerald-500/40 text-left transition group"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-white group-hover:text-emerald-400 transition">HTML & Git</span>
-              <span className="px-1.5 py-0.5 text-[10px] bg-emerald-500/10 text-emerald-400 rounded">Minimal</span>
-            </div>
-            <div className="text-[11px] text-slate-400 mt-1 font-mono truncate">octocat/Spoon-Knife</div>
-          </button>
+          {[
+            {
+              title: 'TypeScript & Node',
+              badge: 'Fullstack',
+              sub: 'RealWorld Express API',
+              url: 'https://github.com/gothinkster/node-express-realworld-example-app',
+              key: 'Express',
+              accent: 'from-[#00f5d4]/20 to-[#3a86ff]/10 border-[#00f5d4]/30 hover:border-[#00f5d4]',
+              badgeColor: 'text-[#00f5d4] bg-[#00f5d4]/10',
+            },
+            {
+              title: 'Python Web',
+              badge: 'Micro-FW',
+              sub: 'bottlepy/bottle',
+              url: 'https://github.com/bottlepy/bottle',
+              key: 'Bottle',
+              accent: 'from-[#ff2a85]/20 to-[#9d4edd]/10 border-[#ff2a85]/30 hover:border-[#ff2a85]',
+              badgeColor: 'text-[#ff2a85] bg-[#ff2a85]/10',
+            },
+            {
+              title: 'Golang Package',
+              badge: 'Go AST',
+              sub: 'fatih/color',
+              url: 'https://github.com/fatih/color',
+              key: 'ColorGo',
+              accent: 'from-[#3a86ff]/20 to-[#00f5d4]/10 border-[#3a86ff]/30 hover:border-[#3a86ff]',
+              badgeColor: 'text-[#3a86ff] bg-[#3a86ff]/10',
+            },
+            {
+              title: 'HTML & Git',
+              badge: 'Minimal',
+              sub: 'octocat/Spoon-Knife',
+              url: 'https://github.com/octocat/Spoon-Knife',
+              key: 'SpoonKnife',
+              accent: 'from-[#ffb703]/20 to-[#ff2a85]/10 border-[#ffb703]/30 hover:border-[#ffb703]',
+              badgeColor: 'text-[#ffb703] bg-[#ffb703]/10',
+            },
+          ].map((item) => (
+            <button
+              key={item.key}
+              onClick={() => quickAdd(item.url, item.key)}
+              disabled={addingTemplate !== null}
+              className={`flex flex-col p-3.5 rounded-xl bg-gradient-to-br ${item.accent} border text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-white">{item.title}</span>
+                <span className={`px-2 py-0.5 text-[10px] font-mono rounded-full ${item.badgeColor}`}>
+                  {addingTemplate === item.key ? 'Adding...' : item.badge}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-300 mt-1.5 font-mono truncate">{item.sub}</div>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Main Content Area */}
+      {/* Repositories Grid */}
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <h2 className="text-xl font-bold text-white tracking-tight">Your Repositories</h2>
-            <span className="px-2 py-0.5 text-xs rounded-full bg-slate-800 text-slate-400 font-mono">
+            <span className="px-2.5 py-0.5 text-xs rounded-full bg-white/10 border border-white/10 text-[#00f5d4] font-mono">
               {repos.length}
             </span>
           </div>
 
           <div className="flex items-center gap-3">
             <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#00f5d4]" />
               <input
                 type="text"
                 placeholder="Filter repositories..."
                 value={filterQuery}
-                onChange={e => setFilterQuery(e.target.value)}
-                className="pl-9 pr-3 py-1.5 text-xs bg-slate-900 border border-slate-800 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 w-52 sm:w-64"
+                onChange={(e) => setFilterQuery(e.target.value)}
+                className="pl-9 pr-3 py-2 text-xs bg-black/50 border border-white/15 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#00f5d4] w-52 sm:w-64 transition"
               />
             </div>
             <Link
               to="/add"
-              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition whitespace-nowrap"
+              className="px-4 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-[#ff2a85] to-[#9d4edd] hover:brightness-110 text-white shadow-[0_0_20px_rgba(255,42,133,0.35)] transition whitespace-nowrap"
             >
               + Index Repository
             </Link>
@@ -262,26 +294,28 @@ export default function Dashboard() {
         </div>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center p-12 border border-slate-800 rounded-xl bg-slate-900/30">
-            <Clock className="w-8 h-8 text-blue-400 animate-spin mb-3" />
-            <p className="text-sm text-slate-400 font-medium">Loading repositories...</p>
+          <div className="prism-card flex flex-col items-center justify-center p-12 rounded-2xl">
+            <Clock className="w-8 h-8 text-[#00f5d4] animate-spin mb-3" />
+            <p className="text-sm text-slate-300 font-mono">Synchronizing neural repository index...</p>
           </div>
         ) : filteredRepos.length === 0 ? (
-          <div className="p-12 text-center border border-dashed border-slate-800 rounded-2xl bg-slate-900/20">
-            <div className="w-12 h-12 rounded-xl bg-slate-800/80 flex items-center justify-center mx-auto text-slate-400 mb-4">
+          <div className="prism-card p-12 text-center rounded-2xl border-dashed">
+            <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto text-[#00f5d4] mb-4">
               <FolderTree size={24} />
             </div>
-            <h3 className="text-base font-semibold text-white">No repositories found</h3>
+            <h3 className="text-base font-bold text-white">No repositories found</h3>
             <p className="mt-1 text-xs text-slate-400 max-w-sm mx-auto">
-              {filterQuery ? "No repositories match your filter query." : "Index a public GitHub repository or click one of the starter templates above to begin."}
+              {filterQuery
+                ? 'No repositories match your filter query.'
+                : 'Index a public GitHub repository or click one of the starter templates above to begin.'}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredRepos.map(repo => (
+            {filteredRepos.map((repo) => (
               <div
                 key={repo.id}
-                className="flex flex-col justify-between p-5 rounded-xl border border-slate-800 bg-slate-900/50 hover:bg-slate-900 hover:border-slate-700 transition duration-200 shadow-sm group"
+                className="prism-card flex flex-col justify-between p-5 rounded-2xl group"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -289,7 +323,7 @@ export default function Dashboard() {
                       <div className="flex items-center gap-2">
                         <Link
                           to={`/repo/${repo.id}`}
-                          className="font-bold text-white text-base hover:text-blue-400 transition truncate group-hover:underline"
+                          className="font-bold text-white text-base hover:text-[#00f5d4] transition truncate"
                         >
                           {repo.name}
                         </Link>
@@ -297,19 +331,19 @@ export default function Dashboard() {
                           href={repo.github_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-slate-500 hover:text-slate-300"
+                          className="text-slate-500 hover:text-white transition"
                         >
                           <ExternalLink size={13} />
                         </a>
                       </div>
-                      <div className="text-xs text-slate-400 mt-0.5">by {repo.owner}</div>
+                      <div className="text-xs text-slate-400 mt-0.5 font-mono">@{repo.owner}</div>
                     </div>
                     {getStatusBadge(repo.status)}
                   </div>
 
-                  <div className="flex items-center gap-4 mt-4 text-xs text-slate-400">
+                  <div className="flex items-center gap-4 mt-4 text-xs text-slate-400 font-mono">
                     <div className="flex items-center gap-1.5">
-                      <GitBranch size={13} className="text-slate-500" />
+                      <GitBranch size={13} className="text-[#9d4edd]" />
                       <span>{repo.branch || 'main'}</span>
                     </div>
                     <div>
@@ -318,33 +352,39 @@ export default function Dashboard() {
                   </div>
 
                   {repo.error_message && (
-                    <div className="mt-3 p-2 rounded bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">
+                    <div className="mt-3 p-2.5 rounded-xl bg-[#ff2a85]/10 border border-[#ff2a85]/30 text-xs text-[#ff85b3]">
                       {repo.error_message}
                     </div>
                   )}
                 </div>
 
-                <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                  {/* Action Shortcuts */}
+                <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
                   {repo.status === 'COMPLETED' ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Link
                         to={`/repo/${repo.id}`}
-                        className="px-2.5 py-1 text-xs font-medium rounded-md bg-blue-600/10 hover:bg-blue-600/20 text-blue-400 border border-blue-500/20 flex items-center gap-1 transition"
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#3a86ff]/15 hover:bg-[#3a86ff]/25 text-[#7cc4ff] border border-[#3a86ff]/30 flex items-center gap-1 transition"
                       >
                         <MessageSquare size={12} />
                         <span>Chat</span>
                       </Link>
                       <Link
                         to={`/repo/${repo.id}?tab=graph`}
-                        className="px-2.5 py-1 text-xs font-medium rounded-md bg-purple-600/10 hover:bg-purple-600/20 text-purple-400 border border-purple-500/20 flex items-center gap-1 transition"
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#9d4edd]/15 hover:bg-[#9d4edd]/25 text-[#d8b4fe] border border-[#9d4edd]/30 flex items-center gap-1 transition"
                       >
                         <Network size={12} />
-                        <span>Graph</span>
+                        <span>3D Galaxy</span>
+                      </Link>
+                      <Link
+                        to={`/repo/${repo.id}?tab=canvas`}
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#ffb703]/15 hover:bg-[#ffb703]/25 text-[#ffd166] border border-[#ffb703]/30 flex items-center gap-1 transition"
+                      >
+                        <Sparkles size={12} />
+                        <span>Canvas</span>
                       </Link>
                       <Link
                         to={`/repo/${repo.id}?tab=generate`}
-                        className="px-2.5 py-1 text-xs font-medium rounded-md bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-emerald-500/20 flex items-center gap-1 transition"
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#00f5d4]/15 hover:bg-[#00f5d4]/25 text-[#00f5d4] border border-[#00f5d4]/30 flex items-center gap-1 transition"
                       >
                         <Wand2 size={12} />
                         <span>Studio</span>
@@ -352,27 +392,27 @@ export default function Dashboard() {
                     </div>
                   ) : repo.status === 'FAILED' ? (
                     <span
-                      className="text-xs text-rose-400/90 truncate max-w-[200px]"
+                      className="text-xs text-[#ff85b3] truncate max-w-[220px]"
                       title={repo.error_message || 'Indexing failed'}
                     >
                       {repo.error_message ? `Error: ${repo.error_message}` : 'Indexing failed'}
                     </span>
                   ) : (
-                    <span className="text-xs text-slate-500 italic">Processing pipeline...</span>
+                    <span className="text-xs text-[#ffb703] font-mono italic">Processing pipeline...</span>
                   )}
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       onClick={(e) => handleDelete(e, repo.id)}
                       disabled={deletingId === repo.id}
-                      className="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-slate-800 rounded-md transition"
+                      className="p-1.5 text-slate-500 hover:text-[#ff2a85] hover:bg-white/10 rounded-lg transition"
                       title="Delete Repository"
                     >
                       <Trash2 size={15} />
                     </button>
                     <Link
                       to={`/repo/${repo.id}`}
-                      className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-md transition flex items-center"
+                      className="p-1.5 text-slate-400 hover:text-[#00f5d4] hover:bg-white/10 rounded-lg transition flex items-center"
                     >
                       <ArrowRight size={15} />
                     </Link>
