@@ -16,7 +16,6 @@ import {
   ExternalLink,
   Code2,
   Layers,
-  Cpu,
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import NeuralCoreCanvas from './NeuralCoreCanvas';
@@ -137,7 +136,7 @@ export default function Dashboard() {
       {/* Cyber-Prism Hero Banner with Live Blender 3D Neural Core */}
       <div className="prism-card prism-border-glow rounded-3xl p-6 sm:p-8 overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-8 space-y-5 relative z-10">
+          <div className="lg:col-span-7 space-y-5 relative z-10">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-gradient-to-r from-[#00f5d4]/15 via-[#3a86ff]/15 to-[#ff2a85]/15 text-[#00f5d4] border border-[#00f5d4]/30">
               <Sparkles size={14} className="text-[#ff2a85]" />
               <span>SEMANTIC AST INTELLIGENCE // 3D GALAXY + SPATIAL HUD</span>
@@ -175,16 +174,10 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Live Blender 3D Neural Core Viewport */}
-          <div className="lg:col-span-4 relative h-64 sm:h-72 lg:h-80 rounded-2xl bg-black/40 border border-white/10 overflow-hidden">
+          {/* Live Blender 3D "How DevIntel Works" Pipeline Orbit */}
+          <div className="lg:col-span-5 relative h-72 sm:h-80 lg:h-[360px] rounded-2xl bg-black/40 border border-white/10 overflow-hidden">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,245,212,0.16),rgba(255,42,133,0.12),transparent_70%)] pointer-events-none" />
             <NeuralCoreCanvas />
-            <div className="pointer-events-none absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] font-mono text-slate-400">
-              <span className="flex items-center gap-1.5 text-[#00f5d4]">
-                <Cpu size={11} /> BLENDER 3D CORE
-              </span>
-              <span>DRAG TO ORBIT</span>
-            </div>
           </div>
         </div>
       </div>

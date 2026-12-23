@@ -1,7 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Eye, GitBranch, Box, Layers, RotateCcw, Pause, Play } from 'lucide-react';
+import {
+  Eye,
+  GitBranch,
+  Box,
+  Layers,
+  RotateCcw,
+  Pause,
+  Play,
+  ZoomIn,
+  ZoomOut,
+  X,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Sparkles,
+} from 'lucide-react';
 
 export interface GraphNode {
   id: string;
@@ -46,12 +60,22 @@ export default function ArchitectureGraphView({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [autoRotate, setAutoRotate] = useState(true);
+  const [labelsExpanded, setLabelsExpanded] = useState(false);
 
   const mountRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const labelElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const nodePositionsRef = useRef<Map<string, THREE.Vector3>>(new Map());
+  const nodeMeshesRef = useRef<THREE.Mesh[]>([]);
+  const edgeLinesRef = useRef<{ line: THREE.Line; source: string; target: string; baseColor: THREE.Color }[]>([]);
+  const flyTargetRef = useRef<{ target: THREE.Vector3; camPos: THREE.Vector3; active: boolean } | null>(null);
+
   const autoRotateRef = useRef(autoRotate);
   autoRotateRef.current = autoRotate;
+
+  const activeNodeIdRef = useRef<string | null>(null);
+  const activeNeighborsRef = useRef<Set<string>>(new Set());
 
   const hubMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -98,6 +122,101 @@ export default function ArchitectureGraphView({
     };
   }, [nodes, edges, selectedFolder]);
 
+  const activeNodeId = focusedId || hoveredId;
+  const activeNode = visibleNodes.find((n) => n.id === activeNodeId) || null;
+  const activeOutgoing = useMemo(
+    () => visibleEdges.filter((e) => e.source === activeNodeId),
+    [visibleEdges, activeNodeId]
+  );
+  const activeIncoming = useMemo(
+    () => visibleEdges.filter((e) => e.target === activeNodeId),
+    [visibleEdges, activeNodeId]
+  );
+
+  // Sync active node & neighbor highlighting in 3D without rebuilding WebGL scene
+  useEffect(() => {
+    activeNodeIdRef.current = activeNodeId;
+    const neighbors = new Set<string>();
+    if (activeNodeId) {
+      neighbors.add(activeNodeId);
+      visibleEdges.forEach((e) => {
+        if (e.source === activeNodeId) neighbors.add(e.target);
+        if (e.target === activeNodeId) neighbors.add(e.source);
+      });
+    }
+    activeNeighborsRef.current = neighbors;
+
+    nodeMeshesRef.current.forEach((mesh) => {
+      const id = mesh.userData.nodeId as string;
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      const isHub = hubMap.has(id);
+      if (!activeNodeId) {
+        mat.opacity = 1;
+        mat.transparent = false;
+        mat.emissiveIntensity = isHub ? 0.85 : 0.45;
+        mesh.scale.setScalar(1);
+      } else if (id === activeNodeId) {
+        mat.opacity = 1;
+        mat.transparent = false;
+        mat.emissiveIntensity = 1.35;
+        mesh.scale.setScalar(1.38);
+      } else if (neighbors.has(id)) {
+        mat.opacity = 0.95;
+        mat.transparent = false;
+        mat.emissiveIntensity = 0.85;
+        mesh.scale.setScalar(1.12);
+      } else {
+        mat.transparent = true;
+        mat.opacity = 0.22;
+        mat.emissiveIntensity = 0.15;
+        mesh.scale.setScalar(0.88);
+      }
+    });
+
+    edgeLinesRef.current.forEach(({ line, source, target, baseColor }) => {
+      const mat = line.material as THREE.LineBasicMaterial;
+      if (!activeNodeId) {
+        mat.color.copy(baseColor);
+        mat.opacity = 0.35;
+      } else if (source === activeNodeId || target === activeNodeId) {
+        mat.color.set(source === activeNodeId ? '#00f5d4' : '#ff2a85');
+        mat.opacity = 0.95;
+      } else {
+        mat.color.copy(baseColor);
+        mat.opacity = 0.07;
+      }
+    });
+  }, [activeNodeId, visibleEdges, hubMap]);
+
+  // Smooth camera focus when a node is explicitly clicked
+  const focusNodeIn3D = (nodeId: string) => {
+    setFocusedId(nodeId);
+    const pos = nodePositionsRef.current.get(nodeId);
+    const cam = cameraRef.current;
+    if (pos && cam && mode === '3d') {
+      const dir = cam.position.clone().sub(pos);
+      if (dir.lengthSq() < 0.01) dir.set(0, 1.5, 6);
+      dir.normalize().multiplyScalar(8.4);
+      flyTargetRef.current = {
+        target: pos.clone(),
+        camPos: pos.clone().add(dir),
+        active: true,
+      };
+    }
+  };
+
+  const adjustZoom = (factor: number) => {
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!cam || !ctrl) return;
+    flyTargetRef.current = null;
+    const offset = cam.position.clone().sub(ctrl.target);
+    const nextDist = THREE.MathUtils.clamp(offset.length() * factor, 4.2, 28);
+    offset.normalize().multiplyScalar(nextDist);
+    cam.position.copy(ctrl.target).add(offset);
+    ctrl.update();
+  };
+
   // 3D WebGL Galaxy Scene
   useEffect(() => {
     if (mode !== '3d' || visibleNodes.length === 0) return;
@@ -120,16 +239,24 @@ export default function ArchitectureGraphView({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
+    controls.minDistance = 4.0;
+    controls.maxDistance = 30.0;
     controls.autoRotate = autoRotateRef.current;
-    controls.autoRotateSpeed = 0.9;
+    controls.autoRotateSpeed = 0.75;
     controlsRef.current = controls;
 
+    // Cancel auto fly-to if user manually drags or wheels
+    const cancelFly = () => {
+      flyTargetRef.current = null;
+    };
+    controls.addEventListener('start', cancelFly);
+
     // Lights
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    const l1 = new THREE.PointLight(0x00f5d4, 24, 40);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+    const l1 = new THREE.PointLight(0x00f5d4, 24, 42);
     l1.position.set(8, 8, 8);
     scene.add(l1);
-    const l2 = new THREE.PointLight(0xff2a85, 22, 40);
+    const l2 = new THREE.PointLight(0xff2a85, 22, 42);
     l2.position.set(-8, -6, 8);
     scene.add(l2);
 
@@ -179,11 +306,12 @@ export default function ArchitectureGraphView({
     };
 
     if (innerNodes.length > 0 && outerNodes.length > 0) {
-      placeOnSphere(innerNodes, 2.6);
-      placeOnSphere(outerNodes, 6.4);
+      placeOnSphere(innerNodes, 2.7);
+      placeOnSphere(outerNodes, 6.5);
     } else {
       placeOnSphere(visibleNodes, 5.4);
     }
+    nodePositionsRef.current = nodePositions;
 
     // Create Node Meshes
     const nodeMeshes: THREE.Mesh[] = [];
@@ -226,25 +354,29 @@ export default function ArchitectureGraphView({
         hubRings.push(ring);
       }
     });
+    nodeMeshesRef.current = nodeMeshes;
 
     // Create Edges + Animated Energy Pulses
     const pulseDots: { mesh: THREE.Mesh; start: THREE.Vector3; end: THREE.Vector3; speed: number; offset: number }[] = [];
+    const edgeLines: { line: THREE.Line; source: string; target: string; baseColor: THREE.Color }[] = [];
     visibleEdges.forEach((edge, idx) => {
       const p1 = nodePositions.get(edge.source);
       const p2 = nodePositions.get(edge.target);
       if (!p1 || !p2) return;
 
       const lineGeo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-      const srcColor = folderColorMap.get(
-        visibleNodes.find((n) => n.id === edge.source)?.folder || ''
-      ) || '#3a86ff';
+      const srcColorHex =
+        folderColorMap.get(visibleNodes.find((n) => n.id === edge.source)?.folder || '') || '#3a86ff';
+      const baseColor = new THREE.Color(srcColorHex);
 
       const lineMat = new THREE.LineBasicMaterial({
-        color: new THREE.Color(srcColor),
+        color: baseColor.clone(),
         transparent: true,
         opacity: 0.35,
       });
-      scene.add(new THREE.Line(lineGeo, lineMat));
+      const line = new THREE.Line(lineGeo, lineMat);
+      scene.add(line);
+      edgeLines.push({ line, source: edge.source, target: edge.target, baseColor });
 
       if (idx < 40) {
         const dotGeo = new THREE.SphereGeometry(0.055, 8, 8);
@@ -260,12 +392,13 @@ export default function ArchitectureGraphView({
         });
       }
     });
+    edgeLinesRef.current = edgeLines;
 
     // Raycaster for hover/click
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
-    const updatePointer = (e: PointerEvent) => {
+    const updatePointer = (e: PointerEvent | MouseEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -286,14 +419,12 @@ export default function ArchitectureGraphView({
     };
 
     const onClick = (e: MouseEvent) => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(nodeMeshes, false);
       if (hits.length > 0) {
         const id = hits[0].object.userData.nodeId as string;
-        setFocusedId((prev) => (prev === id ? null : id));
+        focusNodeIn3D(id);
       }
     };
 
@@ -301,13 +432,27 @@ export default function ArchitectureGraphView({
     renderer.domElement.addEventListener('click', onClick);
 
     const clock = new THREE.Clock();
+    const tempVec = new THREE.Vector3();
     let frameId = 0;
+    let lastZoomExpandState = false;
 
     const animate = () => {
       frameId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      controls.autoRotate = autoRotateRef.current;
+      // Smooth camera fly-to target when focusing a node
+      if (flyTargetRef.current?.active) {
+        controls.target.lerp(flyTargetRef.current.target, 0.08);
+        camera.position.lerp(flyTargetRef.current.camPos, 0.08);
+        if (
+          controls.target.distanceTo(flyTargetRef.current.target) < 0.05 &&
+          camera.position.distanceTo(flyTargetRef.current.camPos) < 0.08
+        ) {
+          flyTargetRef.current.active = false;
+        }
+      }
+
+      controls.autoRotate = autoRotateRef.current && !activeNodeIdRef.current;
       controls.update();
 
       hubRings.forEach((ring, i) => {
@@ -321,6 +466,70 @@ export default function ArchitectureGraphView({
       });
 
       renderer.render(scene, camera);
+
+      // Project 3D coordinates to floating DOM node labels with zoom-based progressive reveal
+      const cw = container.clientWidth || width;
+      const ch = container.clientHeight || height;
+      const camDist = camera.position.distanceTo(controls.target);
+      const zoomedIn = camDist < 13.2;
+      if (zoomedIn !== lastZoomExpandState) {
+        lastZoomExpandState = zoomedIn;
+        setLabelsExpanded(zoomedIn);
+      }
+
+      const activeId = activeNodeIdRef.current;
+      const neighbors = activeNeighborsRef.current;
+
+      visibleNodes.forEach((node) => {
+        const el = labelElsRef.current.get(node.id);
+        const pos = nodePositions.get(node.id);
+        if (!el || !pos) return;
+
+        tempVec.copy(pos).project(camera);
+        if (tempVec.z > 1 || tempVec.z < -1) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          return;
+        }
+
+        const x = (tempVec.x * 0.5 + 0.5) * cw;
+        const y = (-tempVec.y * 0.5 + 0.5) * ch;
+
+        if (x < -40 || x > cw + 40 || y < -20 || y > ch + 20) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          return;
+        }
+
+        const isHub = hubMap.has(node.id);
+        const isActive = activeId === node.id;
+        const isNeighbor = neighbors.has(node.id);
+        const nodeDist = camera.position.distanceTo(pos);
+
+        let alpha = 0;
+        if (isActive) {
+          alpha = 1;
+        } else if (activeId && isNeighbor) {
+          alpha = 0.95;
+        } else if (activeId) {
+          alpha = zoomedIn && nodeDist < 11 ? 0.32 : 0;
+        } else if (zoomedIn) {
+          alpha = THREE.MathUtils.clamp((15.2 - nodeDist) / 5.5, 0.45, 0.96);
+        } else if (isHub) {
+          alpha = 0.88;
+        }
+
+        if (alpha <= 0.04) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          return;
+        }
+
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${(y - 14).toFixed(1)}px, 0) translate(-50%, -100%)`;
+        el.style.opacity = alpha.toFixed(2);
+        el.style.pointerEvents = 'auto';
+        el.style.zIndex = isActive ? '30' : isNeighbor || isHub ? '20' : '10';
+      });
     };
     animate();
 
@@ -337,6 +546,7 @@ export default function ArchitectureGraphView({
     return () => {
       cancelAnimationFrame(frameId);
       window.removeEventListener('resize', handleResize);
+      controls.removeEventListener('start', cancelFly);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('click', onClick);
       controls.dispose();
@@ -379,11 +589,6 @@ export default function ArchitectureGraphView({
     return { width, height, positions };
   }, [visibleNodes, hubMap]);
 
-  const activeNodeId = hoveredId || focusedId;
-  const activeNode = visibleNodes.find((n) => n.id === activeNodeId) || null;
-  const activeOutgoing = visibleEdges.filter((e) => e.source === activeNodeId);
-  const activeIncoming = visibleEdges.filter((e) => e.target === activeNodeId);
-
   if (visibleNodes.length === 0) return null;
 
   return (
@@ -394,11 +599,34 @@ export default function ArchitectureGraphView({
           <h4 className="text-xs font-mono font-bold text-white uppercase tracking-wider">
             {mode === '3d' ? '3D Neural Architecture Galaxy' : '2D Prism Topology'} ({visibleNodes.length} nodes, {visibleEdges.length} beams)
           </h4>
+          {mode === '3d' && (
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#00f5d4]/10 text-[#00f5d4] border border-[#00f5d4]/25">
+              <Sparkles size={10} />
+              {labelsExpanded ? 'Zoomed: All File Names' : 'Zoom in for all names'}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {mode === '3d' && (
             <>
+              <button
+                type="button"
+                onClick={() => adjustZoom(0.75)}
+                title="Zoom In (reveals all node names)"
+                className="px-2 py-1 text-[11px] font-mono rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 flex items-center gap-1 transition"
+              >
+                <ZoomIn size={12} className="text-[#00f5d4]" />
+                <span className="hidden md:inline">Zoom In</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => adjustZoom(1.32)}
+                title="Zoom Out"
+                className="px-2 py-1 text-[11px] font-mono rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 flex items-center gap-1 transition"
+              >
+                <ZoomOut size={12} />
+              </button>
               <button
                 type="button"
                 onClick={() => setAutoRotate((v) => !v)}
@@ -410,6 +638,8 @@ export default function ArchitectureGraphView({
               <button
                 type="button"
                 onClick={() => {
+                  flyTargetRef.current = null;
+                  setFocusedId(null);
                   if (cameraRef.current && controlsRef.current) {
                     cameraRef.current.position.set(0, 4.5, 16);
                     controlsRef.current.target.set(0, 0, 0);
@@ -470,7 +700,49 @@ export default function ArchitectureGraphView({
 
       <div className="relative bg-[#030308] border border-white/10 rounded-2xl overflow-hidden">
         {mode === '3d' ? (
-          <div ref={mountRef} className="w-full h-[440px]" />
+          <>
+            <div ref={mountRef} className="w-full h-[460px]" />
+
+            {/* Zoom-Aware Projected 3D File Labels */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              {visibleNodes.map((node) => {
+                const color = folderColorMap.get(node.folder) || '#00f5d4';
+                const isHub = hubMap.has(node.id);
+                const isActive = activeNodeId === node.id;
+                return (
+                  <button
+                    key={node.id}
+                    type="button"
+                    ref={(el) => {
+                      if (el) labelElsRef.current.set(node.id, el);
+                      else labelElsRef.current.delete(node.id);
+                    }}
+                    onMouseEnter={() => setHoveredId(node.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    onClick={() => focusNodeIn3D(node.id)}
+                    onDoubleClick={() => onSelectFile(node.id)}
+                    style={{ opacity: 0, left: 0, top: 0 }}
+                    className={`absolute flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono whitespace-nowrap transition-colors backdrop-blur-md border shadow-md ${
+                      isActive
+                        ? 'bg-[#070b1a]/95 text-white border-[#00f5d4] shadow-[0_0_16px_rgba(0,245,212,0.4)]'
+                        : isHub
+                        ? 'bg-[#090b18]/85 text-slate-100 border-white/25 hover:border-[#00f5d4]'
+                        : 'bg-[#060711]/80 text-slate-200 border-white/15 hover:border-[#00f5d4]/70'
+                    }`}
+                  >
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span>{node.label}</span>
+                    {(labelsExpanded || isActive) && (
+                      <span className="text-[9px] text-slate-400">{node.lines}L</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </>
         ) : (
           <svg
             viewBox={`0 0 ${layout2D.width} ${layout2D.height}`}
@@ -538,23 +810,95 @@ export default function ArchitectureGraphView({
           </svg>
         )}
 
-        {/* Floating HUD Node Inspector */}
+        {/* Expandable Compact Floating Node Inspector Card */}
         {activeNode && (
-          <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-96 bg-[#070815]/95 border border-[#00f5d4]/40 rounded-xl p-3.5 backdrop-blur-xl shadow-[0_0_30px_rgba(0,245,212,0.2)] flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-mono font-bold text-white truncate">{activeNode.id}</div>
-              <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
-                {activeNode.language} • {activeNode.lines} lines • {activeIncoming.length} in / {activeOutgoing.length} out
+          <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[400px] bg-[#070815]/95 border border-[#00f5d4]/45 rounded-2xl p-3.5 backdrop-blur-xl shadow-[0_0_32px_rgba(0,245,212,0.22)] space-y-2.5 z-40">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-mono font-bold text-white truncate">
+                    {activeNode.id}
+                  </span>
+                  {hubMap.has(activeNode.id) && (
+                    <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#ffb703]/15 text-[#ffb703] border border-[#ffb703]/30">
+                      HUB ({hubMap.get(activeNode.id)})
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
+                  {activeNode.language} • {activeNode.lines} lines • {activeIncoming.length} in / {activeOutgoing.length} out
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onSelectFile(activeNode.id)}
+                  className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-gradient-to-r from-[#00f5d4] to-[#3a86ff] text-slate-950 flex items-center gap-1 hover:brightness-110 transition"
+                >
+                  <Eye size={12} />
+                  <span>Inspect</span>
+                </button>
+                {focusedId && (
+                  <button
+                    type="button"
+                    onClick={() => setFocusedId(null)}
+                    aria-label="Close node details"
+                    className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onSelectFile(activeNode.id)}
-              className="px-3 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-[#00f5d4] to-[#3a86ff] text-slate-950 flex items-center gap-1 shrink-0 hover:brightness-110 transition"
-            >
-              <Eye size={12} />
-              <span>Inspect</span>
-            </button>
+
+            {(activeIncoming.length > 0 || activeOutgoing.length > 0) && (
+              <div className="pt-2 border-t border-white/10 space-y-1.5 text-[10px] font-mono">
+                {activeIncoming.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[#ff2a85] flex items-center gap-0.5 shrink-0">
+                      <ArrowDownLeft size={10} /> Used by:
+                    </span>
+                    {activeIncoming.slice(0, 4).map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => focusNodeIn3D(e.source)}
+                        className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-[#ff2a85]/20 text-slate-200 border border-white/10 hover:border-[#ff2a85]/40 transition truncate max-w-[140px]"
+                        title={`Focus ${e.source}`}
+                      >
+                        {e.source.split('/').pop()}
+                      </button>
+                    ))}
+                    {activeIncoming.length > 4 && (
+                      <span className="text-slate-500">+{activeIncoming.length - 4}</span>
+                    )}
+                  </div>
+                )}
+
+                {activeOutgoing.length > 0 && (
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[#00f5d4] flex items-center gap-0.5 shrink-0">
+                      <ArrowUpRight size={10} /> Imports:
+                    </span>
+                    {activeOutgoing.slice(0, 4).map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => focusNodeIn3D(e.target)}
+                        className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-[#00f5d4]/20 text-slate-200 border border-white/10 hover:border-[#00f5d4]/40 transition truncate max-w-[140px]"
+                        title={`Focus ${e.target}`}
+                      >
+                        {e.target.split('/').pop()}
+                      </button>
+                    ))}
+                    {activeOutgoing.length > 4 && (
+                      <span className="text-slate-500">+{activeOutgoing.length - 4}</span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
