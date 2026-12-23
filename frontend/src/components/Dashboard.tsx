@@ -204,11 +204,13 @@ export default function Dashboard() {
             {
               title: 'TypeScript & Node',
               badge: 'Fullstack',
-              sub: 'RealWorld Express API',
+              sub: 'gothinkster/realworld-express',
               url: 'https://github.com/gothinkster/node-express-realworld-example-app',
               key: 'Express',
-              accent: 'from-[#00f5d4]/20 to-[#3a86ff]/10 border-[#00f5d4]/30 hover:border-[#00f5d4]',
-              badgeColor: 'text-[#00f5d4] bg-[#00f5d4]/10',
+              topBar: 'from-[#00f5d4] to-[#3a86ff]',
+              borderStyle: 'border-[#00f5d4]/30 hover:border-[#00f5d4]/80 hover:shadow-[0_0_24px_-6px_rgba(0,245,212,0.35)]',
+              badgeColor: 'text-[#00f5d4] bg-[#00f5d4]/10 border-[#00f5d4]/30',
+              arrowColor: 'text-[#00f5d4]',
             },
             {
               title: 'Python Web',
@@ -216,8 +218,10 @@ export default function Dashboard() {
               sub: 'bottlepy/bottle',
               url: 'https://github.com/bottlepy/bottle',
               key: 'Bottle',
-              accent: 'from-[#ff2a85]/20 to-[#9d4edd]/10 border-[#ff2a85]/30 hover:border-[#ff2a85]',
-              badgeColor: 'text-[#ff2a85] bg-[#ff2a85]/10',
+              topBar: 'from-[#ff2a85] to-[#9d4edd]',
+              borderStyle: 'border-[#ff2a85]/30 hover:border-[#ff2a85]/80 hover:shadow-[0_0_24px_-6px_rgba(255,42,133,0.35)]',
+              badgeColor: 'text-[#ff85b3] bg-[#ff2a85]/10 border-[#ff2a85]/30',
+              arrowColor: 'text-[#ff2a85]',
             },
             {
               title: 'Golang Package',
@@ -225,8 +229,10 @@ export default function Dashboard() {
               sub: 'fatih/color',
               url: 'https://github.com/fatih/color',
               key: 'ColorGo',
-              accent: 'from-[#3a86ff]/20 to-[#00f5d4]/10 border-[#3a86ff]/30 hover:border-[#3a86ff]',
-              badgeColor: 'text-[#3a86ff] bg-[#3a86ff]/10',
+              topBar: 'from-[#3a86ff] to-[#00f5d4]',
+              borderStyle: 'border-[#3a86ff]/30 hover:border-[#3a86ff]/80 hover:shadow-[0_0_24px_-6px_rgba(58,134,255,0.35)]',
+              badgeColor: 'text-[#7cc4ff] bg-[#3a86ff]/10 border-[#3a86ff]/30',
+              arrowColor: 'text-[#3a86ff]',
             },
             {
               title: 'HTML & Git',
@@ -234,23 +240,39 @@ export default function Dashboard() {
               sub: 'octocat/Spoon-Knife',
               url: 'https://github.com/octocat/Spoon-Knife',
               key: 'SpoonKnife',
-              accent: 'from-[#ffb703]/20 to-[#ff2a85]/10 border-[#ffb703]/30 hover:border-[#ffb703]',
-              badgeColor: 'text-[#ffb703] bg-[#ffb703]/10',
+              topBar: 'from-[#ffb703] to-[#ff2a85]',
+              borderStyle: 'border-[#ffb703]/30 hover:border-[#ffb703]/80 hover:shadow-[0_0_24px_-6px_rgba(255,183,3,0.35)]',
+              badgeColor: 'text-[#ffd166] bg-[#ffb703]/10 border-[#ffb703]/30',
+              arrowColor: 'text-[#ffb703]',
             },
           ].map((item) => (
             <button
               key={item.key}
               onClick={() => quickAdd(item.url, item.key)}
               disabled={addingTemplate !== null}
-              className={`flex flex-col p-3.5 rounded-xl bg-gradient-to-br ${item.accent} border text-left transition duration-200 hover:-translate-y-0.5 disabled:opacity-50`}
+              className={`prism-starter-tile group flex flex-col justify-between p-4 rounded-xl border text-left disabled:opacity-50 ${item.borderStyle}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-white">{item.title}</span>
-                <span className={`px-2 py-0.5 text-[10px] font-mono rounded-full ${item.badgeColor}`}>
-                  {addingTemplate === item.key ? 'Adding...' : item.badge}
+              {/* Top glowing accent hairline */}
+              <div className={`absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r ${item.topBar} opacity-75 group-hover:opacity-100 transition-opacity`} />
+
+              <div className="flex items-center justify-between gap-2 w-full">
+                <span className="text-xs font-bold text-white tracking-tight">{item.title}</span>
+                <span className={`px-2 py-0.5 text-[10px] font-mono rounded-md border ${item.badgeColor}`}>
+                  {item.badge}
                 </span>
               </div>
-              <div className="text-[11px] text-slate-300 mt-1.5 font-mono truncate">{item.sub}</div>
+
+              <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 w-full">
+                <span className="text-[11px] text-slate-400 font-mono truncate">{item.sub}</span>
+                <span className={`text-[10px] font-mono font-semibold flex items-center gap-1 shrink-0 ${item.arrowColor} group-hover:translate-x-0.5 transition-transform`}>
+                  {addingTemplate === item.key ? 'Indexing...' : (
+                    <>
+                      <span>Launch</span>
+                      <ArrowRight size={11} />
+                    </>
+                  )}
+                </span>
+              </div>
             </button>
           ))}
         </div>
@@ -279,7 +301,7 @@ export default function Dashboard() {
             </div>
             <Link
               to="/add"
-              className="px-4 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-[#ff2a85] to-[#9d4edd] hover:brightness-110 text-white shadow-[0_0_20px_rgba(255,42,133,0.35)] transition whitespace-nowrap"
+              className="prism-btn-cta px-4 py-2 text-xs font-mono font-bold rounded-xl text-white whitespace-nowrap"
             >
               + Index Repository
             </Link>
@@ -356,30 +378,30 @@ export default function Dashboard() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Link
                         to={`/repo/${repo.id}`}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#3a86ff]/15 hover:bg-[#3a86ff]/25 text-[#7cc4ff] border border-[#3a86ff]/30 flex items-center gap-1 transition"
+                        className="prism-btn px-2.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg text-[#7cc4ff] border-[#3a86ff]/35 hover:border-[#3a86ff] flex items-center gap-1.5"
                       >
-                        <MessageSquare size={12} />
+                        <MessageSquare size={12} className="text-[#3a86ff]" />
                         <span>Chat</span>
                       </Link>
                       <Link
                         to={`/repo/${repo.id}?tab=graph`}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#9d4edd]/15 hover:bg-[#9d4edd]/25 text-[#d8b4fe] border border-[#9d4edd]/30 flex items-center gap-1 transition"
+                        className="prism-btn px-2.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg text-[#d8b4fe] border-[#9d4edd]/35 hover:border-[#9d4edd] flex items-center gap-1.5"
                       >
-                        <Network size={12} />
+                        <Network size={12} className="text-[#9d4edd]" />
                         <span>3D Galaxy</span>
                       </Link>
                       <Link
                         to={`/repo/${repo.id}?tab=canvas`}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#ffb703]/15 hover:bg-[#ffb703]/25 text-[#ffd166] border border-[#ffb703]/30 flex items-center gap-1 transition"
+                        className="prism-btn px-2.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg text-[#ffd166] border-[#ffb703]/35 hover:border-[#ffb703] flex items-center gap-1.5"
                       >
-                        <Sparkles size={12} />
+                        <Sparkles size={12} className="text-[#ffb703]" />
                         <span>Canvas</span>
                       </Link>
                       <Link
                         to={`/repo/${repo.id}?tab=generate`}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#00f5d4]/15 hover:bg-[#00f5d4]/25 text-[#00f5d4] border border-[#00f5d4]/30 flex items-center gap-1 transition"
+                        className="prism-btn px-2.5 py-1.5 text-[11px] font-mono font-semibold rounded-lg text-[#00f5d4] border-[#00f5d4]/35 hover:border-[#00f5d4] flex items-center gap-1.5"
                       >
-                        <Wand2 size={12} />
+                        <Wand2 size={12} className="text-[#00f5d4]" />
                         <span>Studio</span>
                       </Link>
                     </div>

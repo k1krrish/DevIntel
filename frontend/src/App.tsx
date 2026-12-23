@@ -39,19 +39,19 @@ function Navbar({ onOpenPalette }: { onOpenPalette: () => void }) {
             </div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-xl tracking-tight prism-text">DevIntel</span>
-              <span className="px-2 py-0.5 text-[10px] uppercase tracking-widest font-mono font-bold bg-gradient-to-r from-[#ff2a85]/20 to-[#9d4edd]/20 text-[#ff85b3] border border-[#ff2a85]/40 rounded-full">
+              <span className="px-2 py-0.5 text-[10px] uppercase tracking-widest font-mono font-bold bg-gradient-to-r from-[#ff2a85]/20 to-[#9d4edd]/20 text-[#ff85b3] border border-[#ff2a85]/40 rounded-md">
                 Prism 3D
               </span>
             </div>
           </Link>
 
-          <nav className="hidden sm:flex items-center gap-1.5 text-sm font-medium">
+          <nav className="hidden sm:flex items-center gap-1.5 text-xs font-medium">
             <Link
               to="/"
-              className={`px-3.5 py-1.5 rounded-xl transition flex items-center gap-1.5 ${
+              className={`prism-btn px-3.5 py-2 rounded-xl flex items-center gap-2 font-mono ${
                 location.pathname === '/'
-                  ? 'bg-white/10 text-white border border-white/15 shadow-sm'
-                  : 'text-slate-400 hover:text-white hover:bg-white/5'
+                  ? 'text-white border-[#00f5d4]/45 shadow-[0_0_18px_-4px_rgba(0,245,212,0.3)]'
+                  : 'text-slate-300'
               }`}
             >
               <Cpu size={14} className="text-[#00f5d4]" />
@@ -60,22 +60,22 @@ function Navbar({ onOpenPalette }: { onOpenPalette: () => void }) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {/* Ctrl+K Command Palette Trigger */}
           <button
             type="button"
             onClick={onOpenPalette}
-            className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-[#00f5d4]/40 text-xs text-slate-300 transition group"
+            className="hidden md:flex items-center gap-2.5 prism-btn px-3.5 py-2 rounded-xl text-xs font-mono text-slate-200 group"
           >
-            <Search size={13} className="text-[#00f5d4]" />
+            <Search size={13} className="text-[#00f5d4] group-hover:scale-110 transition-transform" />
             <span>Command Palette</span>
-            <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-black/50 border border-white/15 text-slate-400 group-hover:text-white">
+            <kbd className="px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-black/60 border border-white/15 text-[#00f5d4]/90 group-hover:border-[#00f5d4]/40">
               Ctrl K
             </kbd>
           </button>
 
           {/* Engine Status Indicator */}
-          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-xs">
+          <div className="hidden lg:flex items-center gap-2 prism-pill-hud px-3 py-2 rounded-xl text-xs">
             <span
               className={`w-2 h-2 rounded-full ${
                 engineOnline
@@ -85,32 +85,32 @@ function Navbar({ onOpenPalette }: { onOpenPalette: () => void }) {
                   : 'bg-[#ffb703]'
               }`}
             />
-            <span className="text-slate-300 font-mono text-[11px]">
+            <span className="text-slate-200 font-mono text-[11px] tracking-wide">
               {engineOnline ? 'NEURAL ONLINE' : engineOnline === false ? 'ENGINE OFFLINE' : 'SYNCING...'}
             </span>
           </div>
 
-          <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#9d4edd]/10 border border-[#9d4edd]/30 text-[11px] text-[#d8b4fe] font-mono">
-            <Layers size={12} />
+          <div className="hidden xl:flex items-center gap-1.5 prism-pill-hud px-3 py-2 rounded-xl border-[#9d4edd]/35 text-[11px] text-[#d8b4fe] font-mono">
+            <Layers size={12} className="text-[#9d4edd]" />
             <span>25+ ASTs</span>
           </div>
 
           <Link
             to="/add"
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-[#00f5d4] via-[#3a86ff] to-[#ff2a85] hover:brightness-110 text-slate-950 shadow-[0_0_24px_rgba(58,134,255,0.4)] transition"
+            className="prism-btn-cta flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-bold rounded-xl text-white tracking-wide"
           >
-            <Plus size={15} className="stroke-[2.5]" />
+            <Plus size={14} className="text-[#00f5d4] stroke-[2.5]" />
             <span>Index Repo</span>
           </Link>
 
           <a
-            href="https://github.com"
+            href="https://github.com/k1krrish/DevIntel"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-white/10 transition"
-            title="GitHub"
+            className="prism-btn text-slate-300 hover:text-white p-2 rounded-xl"
+            title="View on GitHub"
           >
-            <Github size={18} />
+            <Github size={16} />
           </a>
         </div>
       </div>

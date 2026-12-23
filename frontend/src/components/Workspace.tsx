@@ -506,85 +506,85 @@ export default function Workspace() {
         <div className="flex items-center gap-2 mt-5 pt-4 border-t border-white/10 overflow-x-auto pb-1">
           <button
             onClick={() => handleTabChange('chat')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+            className={`prism-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold whitespace-nowrap ${
               activeTab === 'chat'
-                ? 'bg-gradient-to-r from-[#00f5d4] to-[#3a86ff] text-slate-950 shadow-[0_0_18px_rgba(0,245,212,0.35)]'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'border-[#00f5d4]/70 text-white shadow-[0_0_20px_-4px_rgba(0,245,212,0.45)]'
+                : 'text-slate-300'
             }`}
           >
-            <MessageSquare size={14} />
+            <MessageSquare size={14} className="text-[#00f5d4]" />
             <span>Ask DevIntel</span>
           </button>
 
           <button
             onClick={() => handleTabChange('search')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+            className={`prism-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold whitespace-nowrap ${
               activeTab === 'search'
-                ? 'bg-gradient-to-r from-[#3a86ff] to-[#9d4edd] text-white shadow-[0_0_18px_rgba(58,134,255,0.35)]'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'border-[#3a86ff]/70 text-white shadow-[0_0_20px_-4px_rgba(58,134,255,0.45)]'
+                : 'text-slate-300'
             }`}
           >
-            <Search size={14} />
+            <Search size={14} className="text-[#3a86ff]" />
             <span>Code Search</span>
           </button>
 
           <button
             onClick={() => handleTabChange('graph')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+            className={`prism-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold whitespace-nowrap ${
               activeTab === 'graph'
-                ? 'bg-gradient-to-r from-[#9d4edd] to-[#ff2a85] text-white shadow-[0_0_18px_rgba(157,78,221,0.4)]'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'border-[#9d4edd]/75 text-white shadow-[0_0_20px_-4px_rgba(157,78,221,0.5)]'
+                : 'text-slate-300'
             }`}
           >
-            <Network size={14} />
+            <Network size={14} className="text-[#9d4edd]" />
             <span>3D Galaxy</span>
           </button>
 
           <button
             onClick={() => handleTabChange('canvas')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+            className={`prism-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold whitespace-nowrap ${
               activeTab === 'canvas'
-                ? 'bg-gradient-to-r from-[#ffb703] to-[#ff2a85] text-slate-950 shadow-[0_0_18px_rgba(255,183,3,0.4)]'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'border-[#ffb703]/75 text-white shadow-[0_0_20px_-4px_rgba(255,183,3,0.45)]'
+                : 'text-slate-300'
             }`}
           >
-            <Sparkles size={14} />
+            <Sparkles size={14} className="text-[#ffb703]" />
             <span>Spatial Canvas</span>
           </button>
 
           <button
             onClick={() => handleTabChange('generate')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+            className={`prism-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold whitespace-nowrap ${
               activeTab === 'generate'
-                ? 'bg-gradient-to-r from-[#00f5d4] to-[#10b981] text-slate-950 shadow-[0_0_18px_rgba(0,245,212,0.35)]'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'border-[#00f5d4]/75 text-white shadow-[0_0_20px_-4px_rgba(0,245,212,0.45)]'
+                : 'text-slate-300'
             }`}
           >
-            <Wand2 size={14} />
+            <Wand2 size={14} className="text-[#00f5d4]" />
             <span>Code Studio</span>
           </button>
 
           <button
             onClick={() => handleTabChange('files')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+            className={`prism-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold whitespace-nowrap ${
               activeTab === 'files'
-                ? 'bg-white/15 text-white border border-white/20'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'border-white/40 text-white shadow-[0_0_16px_-4px_rgba(255,255,255,0.25)]'
+                : 'text-slate-300'
             }`}
           >
-            <FolderTree size={14} />
+            <FolderTree size={14} className="text-slate-200" />
             <span>Files ({files.length})</span>
           </button>
 
           <button
             onClick={() => handleTabChange('overview')}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap ${
+            className={`prism-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-semibold whitespace-nowrap ${
               activeTab === 'overview'
-                ? 'bg-white/15 text-white border border-white/20'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
+                ? 'border-[#ff2a85]/75 text-white shadow-[0_0_20px_-4px_rgba(255,42,133,0.45)]'
+                : 'text-slate-300'
             }`}
           >
-            <BarChart3 size={14} />
+            <BarChart3 size={14} className="text-[#ff2a85]" />
             <span>Overview & Audit</span>
           </button>
         </div>
