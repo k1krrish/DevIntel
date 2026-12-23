@@ -6,6 +6,7 @@ import { Cpu } from 'lucide-react';
 
 interface Props {
   className?: string;
+  compact?: boolean;
 }
 
 interface PipelineStage {
@@ -57,7 +58,7 @@ const PIPELINE_STAGES: PipelineStage[] = [
   },
 ];
 
-export default function NeuralCoreCanvas({ className = '' }: Props) {
+export default function NeuralCoreCanvas({ className = '', compact = false }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const pillRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [activeStage, setActiveStage] = useState(0);
@@ -323,9 +324,9 @@ export default function NeuralCoreCanvas({ className = '' }: Props) {
       {/* Top HUD label */}
       <div className="pointer-events-none absolute top-2.5 left-3 right-3 flex items-center justify-between text-[10px] font-mono text-slate-400">
         <span className="flex items-center gap-1.5 text-[#00f5d4]">
-          <Cpu size={11} /> HOW DEVINTEL WORKS
+          <Cpu size={11} /> {compact ? 'NEURAL PIPELINE' : 'HOW DEVINTEL WORKS'}
         </span>
-        <span>DRAG OR CLICK STAGE</span>
+        <span>{compact ? 'DRAG TO ORBIT' : 'DRAG OR CLICK STAGE'}</span>
       </div>
 
       {/* 4 Projected Orbiting Pipeline Stage Pills */}
@@ -358,38 +359,46 @@ export default function NeuralCoreCanvas({ className = '' }: Props) {
         })}
       </div>
 
-      {/* Expanding Active Stage Card at Bottom */}
-      <div className="absolute bottom-2.5 left-2.5 right-2.5 rounded-xl bg-[#070916]/90 border border-white/15 px-3 py-2.5 backdrop-blur-xl shadow-lg">
-        <div className="flex items-center justify-between gap-2 mb-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: currentStage.color, boxShadow: `0 0 8px ${currentStage.color}` }}
-            />
-            <span className="text-[11px] font-mono font-bold text-white truncate">
-              {currentStage.step} · {currentStage.shortTitle}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1 shrink-0">
-            {PIPELINE_STAGES.map((st, idx) => (
-              <button
-                key={st.step}
-                type="button"
-                onClick={() => setActiveStage(idx)}
-                aria-label={`Stage ${st.step}`}
-                className={`h-1.5 rounded-full transition-all ${
-                  idx === activeStage ? 'w-4' : 'w-1.5 bg-white/20 hover:bg-white/40'
-                }`}
-                style={idx === activeStage ? { backgroundColor: st.color } : undefined}
+      {/* Expanding Active Stage Card at Bottom (full explanation on About page, sleek minimal label on compact Home) */}
+      {!compact ? (
+        <div className="absolute bottom-2.5 left-2.5 right-2.5 rounded-xl bg-[#070916]/90 border border-white/15 px-3 py-2.5 backdrop-blur-xl shadow-lg">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: currentStage.color, boxShadow: `0 0 8px ${currentStage.color}` }}
               />
-            ))}
+              <span className="text-[11px] font-mono font-bold text-white truncate">
+                {currentStage.step} · {currentStage.shortTitle}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {PIPELINE_STAGES.map((st, idx) => (
+                <button
+                  key={st.step}
+                  type="button"
+                  onClick={() => setActiveStage(idx)}
+                  aria-label={`Stage ${st.step}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === activeStage ? 'w-4' : 'w-1.5 bg-white/20 hover:bg-white/40'
+                  }`}
+                  style={idx === activeStage ? { backgroundColor: st.color } : undefined}
+                />
+              ))}
+            </div>
           </div>
+          <p className="text-[11px] text-slate-300 leading-snug">
+            {currentStage.detail}
+          </p>
         </div>
-        <p className="text-[11px] text-slate-300 leading-snug">
-          {currentStage.detail}
-        </p>
-      </div>
+      ) : (
+        <div className="pointer-events-none absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[10px] font-mono">
+          <span className="px-2 py-0.5 rounded-md bg-black/65 border border-white/10 text-slate-300 truncate">
+            <span style={{ color: currentStage.color }}>{currentStage.step}</span> · {currentStage.shortTitle}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

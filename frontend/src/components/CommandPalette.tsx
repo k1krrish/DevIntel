@@ -118,6 +118,17 @@ export default function CommandPalette({ open, onClose }: Props) {
         },
       },
       {
+        id: 'nav-about',
+        label: 'About DevIntel',
+        subtitle: 'Architecture pipeline, capabilities & verified benchmarks',
+        badge: 'Route',
+        icon: <Sparkles size={15} className="text-[#9d4edd]" />,
+        action: () => {
+          navigate('/about');
+          onClose();
+        },
+      },
+      {
         id: 'nav-add',
         label: 'Index New GitHub Repository',
         subtitle: 'Clone, parse Tree-sitter AST & generate Qdrant vectors',

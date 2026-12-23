@@ -133,67 +133,68 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
-      {/* Cyber-Prism Hero Banner with Live Blender 3D Neural Core */}
-      <div className="prism-card prism-border-glow rounded-3xl p-6 sm:p-8 overflow-hidden">
+      {/* Clean, Minimal Hero Banner */}
+      <div className="prism-card prism-border-glow rounded-3xl p-5 sm:p-7 overflow-hidden">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-7 space-y-5 relative z-10">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-gradient-to-r from-[#00f5d4]/15 via-[#3a86ff]/15 to-[#ff2a85]/15 text-[#00f5d4] border border-[#00f5d4]/30">
-              <Sparkles size={14} className="text-[#ff2a85]" />
-              <span>SEMANTIC AST INTELLIGENCE // 3D GALAXY + SPATIAL HUD</span>
+          <div className="lg:col-span-7 space-y-4 relative z-10">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono font-semibold bg-[#00f5d4]/10 text-[#00f5d4] border border-[#00f5d4]/30">
+              <Sparkles size={12} className="text-[#ff2a85]" />
+              <span>PRISM 3D // AI CODEBASE WORKSPACE</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.1] text-white">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.12] text-white">
               Command your codebases in{' '}
               <span className="prism-text">hyper-dimensional AI.</span>
             </h1>
 
-            <p className="text-slate-300 text-sm sm:text-base leading-relaxed max-w-2xl">
-              DevIntel parses repositories with 25+ Tree-sitter AST grammars, indexes Qdrant + Gemini embeddings, renders interactive 3D dependency galaxies, and powers grounded code synthesis.
-            </p>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link
+                to="/add"
+                className="prism-btn-cta inline-flex items-center gap-2 px-4 py-2 text-xs font-mono font-bold rounded-xl text-white"
+              >
+                <span>+ Index Repository</span>
+              </Link>
+              <Link
+                to="/about"
+                className="prism-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-semibold rounded-xl text-slate-200"
+              >
+                <span>About DevIntel</span>
+                <ArrowRight size={13} className="text-[#00f5d4]" />
+              </Link>
+            </div>
 
-            {/* Telemetry Stat Pods */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-              <div className="rounded-2xl bg-black/40 border border-[#00f5d4]/25 p-3.5 backdrop-blur-md">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Indexed Repos</div>
-                <div className="text-2xl font-bold text-[#00f5d4] mt-1 font-mono">
-                  {readyCount} <span className="text-xs text-slate-400 font-normal">ready</span>
-                </div>
-              </div>
-              <div className="rounded-2xl bg-black/40 border border-[#3a86ff]/25 p-3.5 backdrop-blur-md">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Vector Core</div>
-                <div className="text-2xl font-bold text-[#3a86ff] mt-1">Qdrant</div>
-              </div>
-              <div className="rounded-2xl bg-black/40 border border-[#ff2a85]/25 p-3.5 backdrop-blur-md">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">AST Grammars</div>
-                <div className="text-2xl font-bold text-[#ff2a85] mt-1">25+ Langs</div>
-              </div>
-              <div className="rounded-2xl bg-black/40 border border-[#ffb703]/25 p-3.5 backdrop-blur-md">
-                <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Neural RAG</div>
-                <div className="text-2xl font-bold text-[#ffb703] mt-1">Gemini Flash</div>
-              </div>
+            {/* Compact Single-Row Telemetry Strip */}
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-mono">
+              <span className="prism-pill-hud px-2.5 py-1 rounded-lg text-[#00f5d4]">
+                {readyCount} Ready
+              </span>
+              <span className="prism-pill-hud px-2.5 py-1 rounded-lg text-[#7cc4ff]">
+                Qdrant 3072-D
+              </span>
+              <span className="prism-pill-hud px-2.5 py-1 rounded-lg text-[#ff85b3]">
+                25+ ASTs
+              </span>
+              <span className="prism-pill-hud px-2.5 py-1 rounded-lg text-[#ffd166]">
+                Gemini Flash
+              </span>
             </div>
           </div>
 
-          {/* Live Blender 3D "How DevIntel Works" Pipeline Orbit */}
-          <div className="lg:col-span-5 relative h-72 sm:h-80 lg:h-[360px] rounded-2xl bg-black/40 border border-white/10 overflow-hidden">
+          {/* Compact Blender 3D Pipeline Orbit */}
+          <div className="lg:col-span-5 relative h-60 sm:h-64 lg:h-[268px] rounded-2xl bg-black/40 border border-white/10 overflow-hidden">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,245,212,0.16),rgba(255,42,133,0.12),transparent_70%)] pointer-events-none" />
-            <NeuralCoreCanvas />
+            <NeuralCoreCanvas compact />
           </div>
         </div>
       </div>
 
       {/* 1-Click Multi-Language Starters */}
-      <div className="prism-card rounded-2xl p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <Code2 size={16} className="text-[#00f5d4]" />
-              <span>1-Click Multi-Language Starters</span>
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Launch instant AST + vector indexing on curated open-source repositories.
-            </p>
-          </div>
+      <div className="prism-card rounded-2xl p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h2 className="text-sm font-bold text-white flex items-center gap-2">
+            <Code2 size={16} className="text-[#00f5d4]" />
+            <span>1-Click Starters</span>
+          </h2>
           <span className="text-[11px] font-mono text-[#ffb703] flex items-center gap-1">
             <Layers size={12} /> INSTANT PIPELINE
           </span>

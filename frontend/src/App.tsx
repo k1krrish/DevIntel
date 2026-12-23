@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import Dashboard from './components/Dashboard';
+import About from './components/About';
 import AddRepository from './components/AddRepository';
 import Workspace from './components/Workspace';
 import CommandPalette from './components/CommandPalette';
-import { Terminal, Plus, Github, Layers, Search, Cpu } from 'lucide-react';
+import { Terminal, Plus, Github, Layers, Search, Cpu, Info } from 'lucide-react';
 import { API_BASE_URL } from './config';
 
 function Navbar({ onOpenPalette }: { onOpenPalette: () => void }) {
@@ -56,6 +57,17 @@ function Navbar({ onOpenPalette }: { onOpenPalette: () => void }) {
             >
               <Cpu size={14} className="text-[#00f5d4]" />
               <span>Command Deck</span>
+            </Link>
+            <Link
+              to="/about"
+              className={`prism-btn px-3.5 py-2 rounded-xl flex items-center gap-2 font-mono ${
+                location.pathname === '/about'
+                  ? 'text-white border-[#ff2a85]/50 shadow-[0_0_18px_-4px_rgba(255,42,133,0.3)]'
+                  : 'text-slate-300'
+              }`}
+            >
+              <Info size={14} className="text-[#ff2a85]" />
+              <span>About</span>
             </Link>
           </nav>
         </div>
@@ -149,6 +161,7 @@ function App() {
         <main className="relative z-10 flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/about" element={<About />} />
             <Route path="/add" element={<AddRepository />} />
             <Route path="/repo/:id" element={<Workspace />} />
           </Routes>
